@@ -4,8 +4,7 @@ import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { useHealthStore } from '../store/useHealthStore';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Activity, Menu, X, WifiOff } from 'lucide-react';
-import { liveEquipment } from '../services/equipment';
+import { Menu, X, WifiOff } from 'lucide-react';
 import { Onboarding } from './onboarding/Onboarding';
 import { BrandLogo } from './BrandLogo';
 import {SosCountdown} from './SosCountdown';
@@ -13,11 +12,10 @@ import {useSensorPreview} from '../store/useSensorPresentation';
 import {startLiveSync} from '../services/liveSync';
 
 export function Layout() {
-  const path=useLocation().pathname;
-  const isActivityPage=['/activity','/wellness'].includes(path);
-  const sensorPage=['/','/vitals','/trends','/history'].includes(path);
+  const path=useLocation().pathname.replace(/\/+$/,'').toLowerCase()||'/';
+  const liveReadingsPage=['/','/dashboard','/vitals','/trends'].includes(path);
   const { fetchInitialData, connectWebSocket, disconnectWebSocket, isConnected,
-    fetchProfile, profile, profileLoaded, showOnboarding, isSocketConnected, freshness, device, error } = useHealthStore();
+    fetchProfile, profile, profileLoaded, showOnboarding, isSocketConnected, error } = useHealthStore();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => {
@@ -36,7 +34,22 @@ export function Layout() {
   }, [fetchInitialData, fetchProfile, connectWebSocket, disconnectWebSocket]);
 
   const needsOnboarding = (profileLoaded && !profile?.onboarded) || showOnboarding;
-  const hasEquipment=Boolean(liveEquipment(device));
+  const mobileNavigation = (
+    <div className="mobile-brand-bar">
+      <Link to="/" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
+        <BrandLogo variant="small" />
+      </Link>
+      <button
+        type="button"
+        onClick={() => setMobileNavOpen(true)}
+        aria-label="Open navigation"
+        aria-expanded={mobileNavOpen}
+        className="icon-button"
+      >
+        <Menu className="w-6 h-6" />
+      </button>
+    </div>
+  );
 
   return (
     <div className="app-shell">
@@ -64,30 +77,12 @@ export function Layout() {
       )}
 
       <div className="app-workspace">
-        {/* Mobile top bar */}
-        <div className="workspace-header"><div className="mobile-brand-bar">
-          <Link to="/" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
-            <BrandLogo variant="small" />
-          </Link>
-          <button
-            type="button"
-            onClick={() => setMobileNavOpen(true)}
-            aria-label="Open navigation"
-            aria-expanded={mobileNavOpen}
-            className="icon-button"
-          >
-            <Menu className="w-6 h-6" />
-          </button>
-        </div>
-
-        <Header /></div>
         <SosCountdown />
 
-        {/* Offline / Backend Error Banner */}
-        {(!isConnected || (!isSocketConnected&&!isActivityPage) || (sensorPage&&path!=='/'&&freshness.state!=='fresh')) && (
+        {(!isConnected || (liveReadingsPage&&!isSocketConnected)) && (
           <div className="connection-notice">
-            {hasEquipment&&isConnected&&isSocketConnected ? <Activity aria-hidden="true" /> : <WifiOff aria-hidden="true" />}
-            <span role="status" className="font-medium">{!isConnected ? 'Backend unavailable or connecting.' : !isSocketConnected ? 'Live connection interrupted; refreshing periodically.' : hasEquipment ? 'Live equipment data; some vital readings are unavailable.' : freshness.state === 'missing' ? 'Waiting for device readings.' : 'Readings are stale; check your device.'}</span>
+            <WifiOff aria-hidden="true" />
+            <span role="status" className="font-medium">{!isConnected ? 'Backend unavailable or connecting.' : 'Live connection interrupted; refreshing periodically.'}</span>
           </div>
         )}
 
@@ -116,7 +111,7 @@ export function Layout() {
               </div>
             </div>
           )}
-          <Outlet />
+          <Outlet context={<>{mobileNavigation}<Header /></>} />
         </main>
       </div>
 

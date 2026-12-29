@@ -1,5 +1,5 @@
 import request from 'supertest';
-import axios from 'axios';
+import axios,{type AxiosError} from 'axios';
 import type {Pool} from 'pg';
 import {createPool,migrate} from '../src/db';
 import {createApplication} from '../src/app';
@@ -169,6 +169,24 @@ withDatabase('Google Health owned OAuth and sync against disposable PostgreSQL',
     expect(result.body.error_code).toBeNull();expect(mock.post).toHaveBeenCalledTimes(1);
     const encrypted=(await pool.query('SELECT encrypted_tokens FROM google_health_connections WHERE user_id=$1',[ownerId])).rows[0].encrypted_tokens;
     expect(openGoogleSecret<{refresh_token:string}>(secret,ownerId,encrypted).refresh_token).toBe(tokens.refresh_token);
+  });
+  it('requires reconnection when Google rejects the refresh token and keeps cached steps',async()=>{
+    const mock=provider();
+    mock.post.mockRejectedValue(new axios.AxiosError('Rejected refresh token',undefined,undefined,undefined,{
+      status:400,data:{error:'invalid_grant'}
+    } as NonNullable<AxiosError['response']>));
+    await pool.query("UPDATE google_health_connections SET last_attempt_at=NULL,access_expires_at=NOW()-INTERVAL '1 minute' WHERE user_id=$1",[ownerId]);
+    try{
+      const sync=()=>api().post('/api/v1/integrations/google-health/sync').set(auth()).expect(200);
+      const result=await sync();
+      expect(result.body.error_code).toBe('reconnect_required');
+      expect(result.body.days.some((day:{steps:number})=>day.steps===1234)).toBe(true);
+      await sync();
+      expect(mock.post).toHaveBeenCalledTimes(1);
+      expect(mock.get).not.toHaveBeenCalled();
+    }finally{
+      await pool.query('UPDATE google_health_connections SET error_code=NULL,last_attempt_at=NULL,sync_failures=0 WHERE user_id=$1',[ownerId]);
+    }
   });
   it('imports active metrics and preserves them with warnings when only those provider requests fail',async()=>{
     const mock=provider();const interval=point(1).steps.interval;

@@ -1,11 +1,12 @@
 interface BrandLogoProps {
   variant?: 'compact' | 'small' | 'auth';
   inverse?: boolean;
+  showTagline?: boolean;
   className?: string;
 }
 
 /** A crisp vector mark with readable type at every supported size matching official theme. */
-export function BrandLogo({ variant = 'compact', inverse = false, className = '' }: BrandLogoProps) {
+export function BrandLogo({ variant = 'compact', inverse = false, showTagline = true, className = '' }: BrandLogoProps) {
   const small = variant === 'small';
   const auth = variant === 'auth';
   const markSize = auth ? 48 : small ? 38 : 42;
@@ -13,7 +14,7 @@ export function BrandLogo({ variant = 'compact', inverse = false, className = ''
   return (
     <span
       role="img"
-      aria-label="Vyana — SMART IOT TRIAGE"
+      aria-label={showTagline ? 'Vyana — SMART IOT TRIAGE' : 'Vyana'}
       className={`inline-flex shrink-0 items-center ${auth ? 'gap-3' : 'gap-2.5'} ${className}`}
     >
       <img
@@ -31,13 +32,13 @@ export function BrandLogo({ variant = 'compact', inverse = false, className = ''
         >
           Vyana
         </span>
-        <span
+        {showTagline && <span
           className={`font-mono font-medium uppercase tracking-[0.14em] leading-none ${
             inverse ? 'text-blue-200/90' : 'text-[#4A5D6E]'
           } mt-1.5 ${auth ? 'text-[11px]' : small ? 'text-[9.5px]' : 'text-[10px]'}`}
         >
           SMART IOT TRIAGE
-        </span>
+        </span>}
       </span>
     </span>
   );

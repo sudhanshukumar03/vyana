@@ -4,6 +4,7 @@ import { transaction } from './db';
 import { vitalsSchema, activitySchema } from './schemas';
 import { vitalAlerts } from './alerts';
 import {observationFromVitals,recordSosObservation} from './sos';
+import type {WellnessAssessment} from '../../../shared/types/wellness';
 
 export type Broadcast = (owner: number, event: string, data: unknown) => void;
 type Device = { id: string; user_id: number; active: boolean };
@@ -97,20 +98,26 @@ export async function summary(pool: Pool, userId: number, staleSeconds: number) 
   const fresh = age!==null && age>=-5 && age<=staleSeconds;
   if(device) device.connected=Boolean(device.connected && device.last_seen && Date.now()-new Date(device.last_seen).getTime()<=staleSeconds*1000);
   let score: number|null=null;
+  let assessment:WellnessAssessment={status:!vitals?'missing':fresh?'unclassified_ecg':'stale'};
   if(fresh && vitals.ecg_status==='Normal') {
-    const {rows}=await pool.query(`SELECT AVG(heart_rate)::float AS hr,AVG(spo2)::float AS spo2,
+    const {rows:[values]}=await pool.query(`SELECT COUNT(*)::int AS samples,AVG(heart_rate)::float AS hr,AVG(spo2)::float AS spo2,
       MIN(temperature)::float AS min_temp,MAX(temperature)::float AS max_temp FROM vitals
-      WHERE user_id=$1 AND device_id=$2 AND observed_at>=NOW()-INTERVAL '24 hours'`,[userId,vitals.device_id]);
-    const values=rows[0];
-    score=100-(values.hr>90||values.hr<60?10:0)-(values.spo2<95?15:0)-(values.max_temp>38||values.min_temp<35?20:0);
-    const current=vitalAlerts(vitals.heart_rate,vitals.spo2,vitals.temperature);
-    if(current.some(flag=>flag.severity==='critical'))score=Math.min(score,60);
-    else if(current.length)score=Math.min(score,80);
+      WHERE user_id=$1 AND device_id=$2 AND observed_at>=$3::timestamptz-INTERVAL '24 hours'
+      AND (observed_at,id)<=($3::timestamptz,$4)`,[userId,vitals.device_id,vitals.observed_at,vitals.id]);
+    assessment={status:'no_baseline'};
+    if(values.samples>0) {
+      const deductions={heart_rate:values.hr>90||values.hr<60?10:0,spo2:values.spo2<95?15:0,temperature:values.max_temp>38||values.min_temp<35?20:0};
+      const current=vitalAlerts(vitals.heart_rate,vitals.spo2,vitals.temperature);
+      const alert_cap=current.some(flag=>flag.severity==='critical')?60:current.length?80:null;
+      score=Math.min(100-deductions.heart_rate-deductions.spo2-deductions.temperature,alert_cap??100);
+      assessment={status:'available',observed_at:new Date(vitals.observed_at).toISOString(),samples:values.samples,
+        average_heart_rate:values.hr,average_spo2:values.spo2,temperature_min:values.min_temp,temperature_max:values.max_temp,deductions,alert_cap};
+    }
   }
   const cloudDay=cloud.rows[0];
   const activity=cloudDay&&[cloudDay.steps,cloudDay.distance_km,cloudDay.active_calories_kcal,cloudDay.active_minutes].some(value=>value!=null)?{steps:cloudDay.steps,distance_km:cloudDay.distance_km,
     calories:cloudDay.active_calories_kcal,active_minutes:cloudDay.active_minutes,calories_type:'active',metric_warnings:cloudDay.metric_warnings,timestamp:cloudDay.last_synced_at,source:'GoogleHealth'}:null;
   return {vitals,activity,device,alerts:al.rows,profile,
-    insights:fallbackInsights(vitals,fresh),wellness_score:score,wellness_version:'prototype-v2',
+    insights:fallbackInsights(vitals,fresh),wellness_score:score,wellness_assessment:assessment,wellness_version:'prototype-v2',
     freshness:{state:!vitals?'missing':fresh?'fresh':'stale',age_seconds:age,stale_seconds:staleSeconds},server_time:new Date().toISOString()};
 }

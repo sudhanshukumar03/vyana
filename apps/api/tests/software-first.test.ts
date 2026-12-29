@@ -77,6 +77,7 @@ databaseTests('Software-only report, contact and location regressions',()=>{
   it('proxies location keys only server-side and bounds provider inputs',async()=>{
     const get=jest.spyOn(axios,'get').mockResolvedValue({data:{features:[]}});
     await api().get('/api/v1/locations/geoapify/places?lat=28&lon=77&radius=15000').expect(401);
+    await api().get('/api/v1/locations/geoapify/places?lat=&lon=77&radius=15000').set(auth()).expect(400);
     await api().get('/api/v1/locations/geoapify/places?lat=91&lon=77&radius=15000').set(auth()).expect(400);
     const result=await api().get('/api/v1/locations/geoapify/places?lat=28&lon=77&radius=15000').set(auth()).expect(200);
     expect(JSON.stringify(result.body)).not.toContain('synthetic-server-only');
@@ -104,5 +105,28 @@ databaseTests('Software-only report, contact and location regressions',()=>{
     await api().post('/api/v1/reports').set(auth(other)).send(file).expect(409);
     expect(call).not.toHaveBeenCalled();
     await pool.query('DELETE FROM saved_reports WHERE id=ANY($1::uuid[])',[ids]);
+  });
+  it('reports the actual wellness deductions and withholds the score for an unclassified ECG',async()=>{
+    const device=(await api().post('/api/v1/devices').set(auth()).send({name:'Wellness fixture'}).expect(201)).body;
+    await api().post(`/api/v1/devices/${device.id}/activate`).set(auth()).expect(200);
+    const observed=Date.now(),session_id=randomUUID();
+    const ingest=async(sequence:number,age:number,heart_rate:number,spo2:number,temperature:number,ecg_status:string)=>{
+      await api().post('/api/v1/ingest/vitals').set('X-Device-Key',device.credential).send({
+        session_id,sequence,observed_at:new Date(observed-age).toISOString(),source:'Test',
+        heart_rate,spo2,temperature,ecg_status,
+      }).expect(200);
+    };
+    await ingest(1,25*3600000,160,82,40,'Normal');
+    await ingest(2,3600000,110,92,38.2,'Normal');
+    await ingest(3,1000,74,98,36.8,'Normal');
+    const result=(await api().get('/api/v1/health/summary').set(auth()).expect(200)).body;
+    expect(result).toMatchObject({wellness_score:70,wellness_assessment:{
+      status:'available',samples:2,average_heart_rate:92,average_spo2:95,temperature_min:36.8,temperature_max:38.2,
+      deductions:{heart_rate:10,spo2:0,temperature:20},alert_cap:null,
+    }});
+    await ingest(4,0,74,98,36.8,'Unknown');
+    expect((await api().get('/api/v1/health/summary').set(auth()).expect(200)).body).toMatchObject({
+      wellness_score:null,wellness_assessment:{status:'unclassified_ecg'},
+    });
   });
 });

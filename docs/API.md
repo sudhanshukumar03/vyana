@@ -91,7 +91,7 @@ These routes require `Authorization: Bearer <token>`. Ownership comes from the s
 
 | Method and path | Result / input |
 |---|---|
-| GET /health/summary | Vitals, activity, device, alerts, deterministic insights, wellness score, freshness, server time and wellness version |
+| GET /health/summary | Vitals, activity, device, alerts, deterministic insights, wellness score and assessment, freshness, server time and wellness version |
 | GET /health/insights | `{insights,offline}`; optional model guidance separate from core summary |
 | GET /vitals/latest | Latest active-source record or null |
 | GET /vitals/trends | Ascending active-source history |
@@ -138,6 +138,7 @@ Account context for chat/report comes from the authenticated API, not client fie
 - `GET /api/v1/reports` lists owned metadata; `POST /api/v1/reports` accepts the same validated file input as `/assistant/report`, reviews it and saves the real outcome. Its 15 MiB JSON boundary allows at most a 10 MiB decoded file. Storage is limited to 20 files/80 MiB decoded per owner.
 - `GET /api/v1/reports/:id` returns an owned report and its original base64. `POST /api/v1/reports/:id/review` retries the saved original; `DELETE /api/v1/reports/:id` deletes original and review. Wrong-owner and missing IDs return 404. Metadata and originals are encrypted separately using an owner/report/purpose-bound key derived from the private internal secret. Failed AI work remains unreviewed.
 - Authenticated `/api/v1/locations/geoapify/geocode/search?text=...`, `/geoapify/geocode/reverse?lat=...&lon=...`, `/geoapify/places?lat=...&lon=...&radius=...`, `/ninjas/hospitals?city=...` (all under `/api/v1/locations`) proxy bounded requests to fixed providers. Keys remain server-only; missing configuration returns 503. Lookup is limited to 30 requests/minute per account.
+- The browser requires location permission and a secure context for GPS. Use HTTPS for phone access over the local network. City and postcode search can work without GPS permission.
 - `GET /api/v1/equipment/history?limit=50&before=<id>` returns selected-device snapshots, newest received first, with `equipment` retaining explicit missing channel values. Limit is 1-100; `before` is an exclusive positive integer ID. Snapshots are independent of complete vitals, deduplicated by device/observation time and retained for 30 days during ingestion.
 - Contacts accept optional `office_phone` separately from `phone`. Device provisioning/activation/revocation remain under the existing owned `/devices` routes and are now exposed in Settings.
 

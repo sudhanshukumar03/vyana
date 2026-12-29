@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import QRCode from 'qrcode';
 import {
-  Sliders,
   Activity,
   Heart,
   Wind,
@@ -25,9 +25,9 @@ import {
   X
 } from 'lucide-react';
 
-const ADMIN_QR_CODE_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAEsAQMAAABDsxw2AAAABlBMVEX///8AAABVwtN+AAAACXBIWXMAAA7EAAAOxAGVKw4bAAABVUlEQVRoge3awQ3DIAwFUDNBRmDUrMoITBAXMN8hTQ89YulbVVWF19MvDpCK/FenoqrIofNqVi3JR7SQ7cHqHGmsXWiyXRRJnRUbSWThmOVu0Xc5TZrpF7LAbIke6ZMFZ3NSF7RosrDsbtH4Aahe1pl/d3KyzZminK392YosFHtXzz3/HiILwU7P3T80kK/HiywU61tXe8lYSgluu70GIIvIbBZXfCWPe67iPY+pTRaK2Vy26JG4gRG6ranIAjFM1Tv6e2E8jCrZJuzEznSGW2WZp7ixClkwJuNIcNnLQJa795IFY1gdTb+MwpMFZNVPkGzJ9H3gQBaIraXerrONolGThWKnR1y/2LNFkwViyxl+rwNgRq/v5zJk+7NH7geeiVuVZctDFpT5yUNZGjVZXKb4j5ks0b+nM9n2zMrTR+iJLCpTlEXvR4hN2jpKXysusr3Zf/UBqhpTsCuhIpgAAAAASUVORK5CYII=';
 import { PageHeader } from '../components/PageHeader';
-import { apiJson } from '../services/api';
+import { apiJson, setToken } from '../services/api';
+import { useHealthStore } from '../store/useHealthStore';
 
 type EcgRhythm = 'Normal' | 'Irregular' | 'Leads Off' | 'Unknown';
 
@@ -135,6 +135,8 @@ export default function AdminOperations() {
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [showQrModal, setShowQrModal] = useState<boolean>(false);
   const [generatedReport, setGeneratedReport] = useState<GeneratedReportInfo | null>(null);
+  const [lanIp, setLanIp] = useState<string>('10.70.135.146');
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
 
   // Recent simulated readings log
   const [recentLogs, setRecentLogs] = useState<Array<{
@@ -159,8 +161,12 @@ export default function AdminOperations() {
           ecg_status: string;
         }>;
         vitals: { heart_rate?: number; spo2?: number; temperature?: number; ecg_status?: EcgRhythm } | null;
+        network_ip?: string;
       }>('/admin/simulate/status');
 
+      if (data.network_ip) {
+        setLanIp(data.network_ip);
+      }
       if (data.recent?.length) {
         setRecentLogs(data.recent);
       }
@@ -175,8 +181,33 @@ export default function AdminOperations() {
     }
   };
 
+  const token = useHealthStore((s) => s.token);
+
+  useEffect(() => {
+    // If URL contains pairing auth token in hash or query, connect instantly
+    const hash = typeof window !== 'undefined' ? window.location.hash : '';
+    const authMatch = hash.match(/auth=([^&]+)/);
+    const queryAuth = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('auth') : null;
+    const incomingToken = authMatch ? decodeURIComponent(authMatch[1]) : queryAuth;
+
+    if (incomingToken) {
+      setToken(incomingToken);
+      useHealthStore.setState({ token: incomingToken });
+      void useHealthStore.getState().bootstrap();
+      window.history.replaceState(null, '', window.location.pathname);
+      void loadStatus();
+    }
+  }, []);
+
   useEffect(() => {
     void loadStatus();
+    apiJson<{ ip: string }>('/system/network')
+      .then((res) => {
+        if (res.ip && res.ip !== 'localhost') {
+          setLanIp(res.ip);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   // Transmit one-shot simulation
@@ -202,13 +233,15 @@ export default function AdminOperations() {
           ecg_status: ecg,
           generate_ecg_batch: true,
           source: 'BackOffice_Simulator',
+          activate: true,
         }),
       });
 
       if (result.success && result.vitals) {
         setRecentLogs((prev) => [result.vitals, ...prev.filter((r) => r.id !== result.vitals.id)].slice(0, 15));
-        setFeedback(`Transmitted: ${hr} BPM · ${ox}% SpO2 · ${temp}°C (${ecg}) · Live clients notified.`);
+        setFeedback(`Transmitted: ${hr} BPM · ${ox}% SpO2 · ${temp}°C (${ecg}) · Live dashboard & clients updated.`);
         setFeedbackTone('success');
+        void useHealthStore.getState().fetchInitialData();
       }
     } catch (e) {
       setFeedback(e instanceof Error ? e.message : 'Transmission failed. Verify backend connectivity.');
@@ -245,6 +278,7 @@ export default function AdminOperations() {
             ecg_status: ecgStatus,
             generate_ecg_batch: true,
             source: 'BackOffice_Simulator',
+            activate: true,
           }),
         }
       ).then((res) => {
@@ -273,11 +307,13 @@ export default function AdminOperations() {
           heart_rate: heartRate,
           spo2,
           temperature,
+          activate: true,
         }),
       });
       setFeedback('Successfully seeded 24-hour telemetry timeline. Trends and History are fully populated.');
       setFeedbackTone('success');
       void loadStatus();
+      void useHealthStore.getState().fetchInitialData();
     } catch (e) {
       setFeedback(e instanceof Error ? e.message : 'Historical seeding failed.');
       setFeedbackTone('error');
@@ -320,10 +356,36 @@ export default function AdminOperations() {
     });
   };
 
+  const currentHost = typeof window !== 'undefined' ? window.location.hostname : lanIp;
+  const currentPort = typeof window !== 'undefined' ? (window.location.port || '5173') : '5173';
+  const effectiveHost = (currentHost === 'localhost' || currentHost === '127.0.0.1') ? lanIp : currentHost;
+  const baseUrl = `http://${effectiveHost}:${currentPort}/admin`;
+  const pairUrl = token ? `${baseUrl}#auth=${encodeURIComponent(token)}` : baseUrl;
+
+  useEffect(() => {
+    let active = true;
+    QRCode.toDataURL(pairUrl, {
+      margin: 1,
+      width: 320,
+      color: {
+        dark: '#0f172a',
+        light: '#ffffff',
+      },
+    })
+      .then((url) => {
+        if (active) setQrCodeDataUrl(url);
+      })
+      .catch((err) => {
+        console.error('Failed to generate local QR code', err);
+      });
+    return () => {
+      active = false;
+    };
+  }, [pairUrl]);
+
   // Copy mobile remote link
   const handleCopyLink = () => {
-    const url = `${window.location.origin}/admin`;
-    navigator.clipboard.writeText(url).then(() => {
+    navigator.clipboard.writeText(baseUrl).then(() => {
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2500);
     }).catch(() => {});
@@ -409,8 +471,6 @@ export default function AdminOperations() {
       {/* Page Header */}
       <PageHeader
         title="Back-Office Operations"
-        description="Remote sensor telemetry simulation, hardware threshold testing, and clinical report synthesis."
-        icon={Sliders}
         action={
           <div className="flex items-center gap-2 flex-wrap">
             <button
@@ -444,15 +504,42 @@ export default function AdminOperations() {
         }
       />
 
+      {/* Unpaired Notice (Shown on mobile when visited directly without active login or pairing) */}
+      {!token && (
+        <div className="p-3.5 sm:p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+          <div className="space-y-0.5">
+            <p className="font-bold text-amber-900 flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-amber-600" />
+              Remote Controller Not Paired
+            </p>
+            <p className="text-[11px] text-amber-800 leading-relaxed">
+              Scan the QR code from your laptop's Back-Office screen to automatically pair, or sign in to send simulated vitals to your account.
+            </p>
+          </div>
+          <Link
+            to="/login"
+            className="ui-button text-xs py-1.5 px-3 self-start sm:self-auto shrink-0"
+          >
+            Sign In with Account
+          </Link>
+        </div>
+      )}
+
       {/* Mobile QR Scanner Helper Card */}
       {showQrModal && (
         <section className="p-4 rounded-2xl bg-brand/5 border border-brand/20 shadow-xs flex flex-col sm:flex-row items-center gap-5">
-          <div className="p-2.5 bg-white rounded-xl border border-line shadow-2xs shrink-0">
-            <img
-              src={ADMIN_QR_CODE_DATA_URL}
-              alt="Scan QR code to open admin on phone"
-              className="w-36 h-36 rounded-lg block"
-            />
+          <div className="p-2.5 bg-white rounded-xl border border-line shadow-2xs shrink-0 flex items-center justify-center min-w-36 min-h-36">
+            {qrCodeDataUrl ? (
+              <img
+                src={qrCodeDataUrl}
+                alt="Scan QR code to open admin on phone"
+                className="w-36 h-36 rounded-lg block"
+              />
+            ) : (
+              <div className="w-36 h-36 flex items-center justify-center text-xs text-muted animate-pulse">
+                Generating QR...
+              </div>
+            )}
           </div>
           <div className="space-y-2.5 flex-1 text-center sm:text-left">
             <div className="flex items-center justify-between gap-2">
@@ -470,11 +557,11 @@ export default function AdminOperations() {
               </button>
             </div>
             <p className="text-xs text-body leading-relaxed">
-              Point your phone camera at this QR code to open the controller immediately. Both devices must be on the same Wi-Fi.
+              Point your phone camera at this QR code to auto-pair and control simulation immediately. Both devices must be on the same Wi-Fi.
             </p>
             <div className="p-2 rounded-xl bg-surface border border-line flex items-center justify-between gap-2 max-w-md">
               <code className="text-[11px] font-mono text-ink truncate select-all px-1">
-                http://192.168.29.32:5173/admin
+                {baseUrl}
               </code>
               <button
                 type="button"
@@ -484,9 +571,6 @@ export default function AdminOperations() {
                 {copiedLink ? 'Copied!' : 'Copy'}
               </button>
             </div>
-            <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 font-medium">
-              Important: In your phone's browser, type into the <u>top URL address bar</u> (where google.com appears), not inside Google search!
-            </p>
           </div>
         </section>
       )}
@@ -501,19 +585,8 @@ export default function AdminOperations() {
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-sm font-bold text-ink">Remote Telemetry Controller</h2>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Live Sync Active
-                </span>
-                {isStreaming && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-600 border border-rose-500/20 animate-pulse">
-                    Broadcasting Live Loop
-                  </span>
-                )}
+                {isStreaming && <span role="status" className="text-xs text-muted">Simulation running</span>}
               </div>
-              <p className="text-xs text-muted mt-0.5">
-                Changes emitted from this back-office console broadcast instantly across phone and laptop screens.
-              </p>
             </div>
           </div>
 

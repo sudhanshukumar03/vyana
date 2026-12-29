@@ -16,7 +16,12 @@ function MetricCard({ title, value, unit, icon: Icon, status, statusColor, previ
   );
 }
 
-export function MetricRow({ data, equipment, previewFields=[] }: { data: Partial<Vitals> & { steps?: number|null }; equipment?: EquipmentSnapshot | null; previewFields?: string[] }) {
+export function MetricRow({ data, equipment, previewFields = [], vitalsOnly = false }: {
+  data: Partial<Vitals> & { steps?: number | null };
+  equipment?: EquipmentSnapshot | null;
+  previewFields?: string[];
+  vitalsOnly?: boolean;
+}) {
   const current=currentSensorReadings(data,equipment);
   const useEquipment=current.fromEquipment;
   const hr = current.heart_rate, spo2 = current.spo2, temp = current.temperature;
@@ -26,12 +31,14 @@ export function MetricRow({ data, equipment, previewFields=[] }: { data: Partial
   const ecg = previewFields.includes('ecg_status') ? 'Input preview' : current.ecg_status ?? 'Unknown';
   const ecgStatus=previewFields.includes('ecg_status') ? 'Generated trace below' : useEquipment&&ecg==='Unknown' ? equipment!.ecg_clipped_samples>0 ? 'Input clipping detected' : 'Unclassified' : ecg === 'Unknown' ? 'No current data' : ecg === 'Normal' ? 'Reported normal' : ecg;
   return (
-    <div className="metric-grid">
+    <div className={vitalsOnly ? 'metric-grid metric-grid-vitals' : 'metric-grid'}>
       <MetricCard preview={previewFields.includes('heart_rate')} title="Heart rate" value={hr ?? '—'} unit="bpm" icon={Heart} status={hrStatus[0]} statusColor={hrStatus[1]} critical={hrStatus[1] === 'text-critical'} />
       <MetricCard preview={previewFields.includes('spo2')} title="Blood oxygen" value={spo2 ?? '—'} unit="%" icon={Droplet} status={oxygenStatus[0]} statusColor={oxygenStatus[1]} critical={oxygenStatus[1] === 'text-critical'} />
       <MetricCard preview={previewFields.includes('temperature')} title="Temperature" value={temp == null ? '—' : Number(temp.toFixed(2))} unit="°C" icon={Thermometer} status={temperatureStatus[0]} statusColor={temperatureStatus[1]} critical={temperatureStatus[1] === 'text-critical'} />
-      <MetricCard preview={previewFields.includes('ecg_status')} title="ECG status" value={ecg} icon={Activity} textValue status={ecgStatus} statusColor={ecg === 'Unknown' ? 'text-muted' : ecg === 'Normal' ? 'text-success' : 'text-warn'} />
-      <MetricCard title="Steps" value={data.steps?.toLocaleString() ?? '—'} icon={Footprints} status={data.steps==null?'Connect Google Health':'Google Health · synced'} statusColor="text-muted" />
+      {!vitalsOnly && <>
+        <MetricCard preview={previewFields.includes('ecg_status')} title="ECG status" value={ecg} icon={Activity} textValue status={ecgStatus} statusColor={ecg === 'Unknown' ? 'text-muted' : ecg === 'Normal' ? 'text-success' : 'text-warn'} />
+        <MetricCard title="Steps" value={data.steps?.toLocaleString() ?? '—'} icon={Footprints} status={data.steps==null?'Connect Google Health':'Google Health · synced'} statusColor="text-muted" />
+      </>}
     </div>
   );
 }

@@ -21,7 +21,10 @@ import {loadConfig} from '../src/config';
   },30000);
   afterAll(async()=>{if(runtime)await new Promise<void>(resolve=>runtime.io.close(()=>resolve()));await pool?.end();});
   it('requires authentication and rejects a forged physical source',async()=>{
+    await api().get('/api/v1/admin/simulate/status').expect(401);
     await api().post('/api/v1/admin/simulate').send(input).expect(401);
+    await api().post('/api/v1/admin/simulate/seed').send({hours:1}).expect(401);
+    await api().post('/api/v1/admin/simulate/report').expect(401);
     await api().post('/api/v1/admin/simulate').set(auth()).send({...input,source:'ESP32_MAX30102_DS18B20_AD8232'}).expect(400);
     await api().post('/api/v1/admin/simulate/report').set(auth()).expect(400);
   });
@@ -36,8 +39,12 @@ import {loadConfig} from '../src/config';
     expect(batches).toHaveLength(2);expect(batches.every(row=>row.source==='BackOffice_Simulator')).toBe(true);
     const summary=(await api().get('/api/v1/health/summary').set(auth()).expect(200)).body;
     expect(summary.device.id).toBe(hardware);expect(summary.vitals).toBeNull();
+    expect((await api().get('/api/v1/ecg/stream').set(auth()).expect(200)).body.batches).toHaveLength(0);
     await api().post(`/api/v1/devices/${simulator}/activate`).set(auth()).expect(200);
-    expect((await api().get('/api/v1/ecg/stream').set(auth()).expect(200)).body.batches).toEqual([]);
+    const stream=(await api().get('/api/v1/ecg/stream').set(auth()).expect(200)).body.batches;
+    expect(stream).toHaveLength(2);
+    expect(stream.every((batch:{device_id:string;source:string})=>
+      batch.device_id===simulator&&batch.source==='BackOffice_Simulator')).toBe(true);
   });
   it('keeps seeded history labelled as simulation',async()=>{
     const seeded=(await api().post('/api/v1/admin/simulate/seed').set(auth()).send({hours:1}).expect(200)).body;

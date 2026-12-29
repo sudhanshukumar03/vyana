@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Activity } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useHealthStore } from '../store/useHealthStore';
 import { liveEquipment } from '../services/equipment';
 import { useSensorPreview } from '../store/useSensorPresentation';
@@ -70,17 +71,13 @@ export function ECGWaveform() {
     <section className="rounded-2xl border border-white/10 bg-[#0A1322]/95 backdrop-blur-xl p-5 text-white shadow-xl space-y-4" aria-label="ECG sensor input">
       <div className="flex flex-wrap justify-between items-center gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] animate-pulse" aria-hidden="true" />
           <h2 className="font-mono font-bold text-xs uppercase tracking-[0.14em] text-white/95 flex items-center gap-2">
             <Activity className="w-4 h-4 text-cyan-400" aria-hidden="true" />
-            <span>LIVE TELEMETRY STREAM</span>
+            <span>ECG signal</span>
           </h2>
         </div>
         <div className="flex items-center gap-2">
-          <span className="font-mono text-xs px-3 py-1 rounded-full bg-white/10 text-cyan-300 border border-white/15 backdrop-blur-md shadow-inner">
-            ESP32 50Hz
-          </span>
-          <span className="status-chip bg-white/5 border-white/10 text-slate-300 font-mono text-[11px]">{status}</span>
+          <span className="text-xs text-slate-300">{status}</span>
         </div>
       </div>
 
@@ -108,50 +105,20 @@ export function ECGWaveform() {
       ) : device?.active ? (
         <RecordedECG key={`${user?.id}:${device.id}`} device={device.id} connected={device.connected} />
       ) : (
-        <div className="space-y-2">
-          <div className="flex flex-wrap justify-between gap-2 text-xs text-slate-400 font-mono">
-            <span>ECG Telemetry Channel · Standby</span>
-            <span>Hardware sensor offline</span>
-          </div>
-          <div className="relative rounded-xl overflow-hidden border border-white/10 bg-[#060B14] p-1 shadow-inner">
-            <svg viewBox="0 0 720 180" role="img" aria-label="ECG telemetry standby" preserveAspectRatio="none" className="w-full h-44">
-              <defs>
-                <pattern id="ecg-standby-grid-dark" width="24" height="24" patternUnits="userSpaceOnUse">
-                  <path d="M24 0H0V24" fill="none" stroke="rgba(56, 189, 248, 0.08)" strokeWidth="0.75" />
-                </pattern>
-              </defs>
-              <rect width="720" height="180" fill="url(#ecg-standby-grid-dark)" />
-              <path d="M0 10H720 M0 90H720 M0 170H720" fill="none" stroke="rgba(56, 189, 248, 0.15)" />
-              <path d="M0 90H720" fill="none" stroke="rgba(56, 189, 248, 0.25)" strokeWidth="1.5" strokeDasharray="6 4" />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none p-4 bg-[#060B14]/50 backdrop-blur-[1px]">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0A1322]/90 border border-white/10 shadow-lg">
-                <span className="w-2 h-2 rounded-full bg-amber-400" />
-                <span className="font-mono text-xs font-semibold text-amber-300 uppercase tracking-wide">
-                  No Active Sensor Hub
-                </span>
-              </div>
-              <p className="font-mono text-[11px] text-slate-400 text-center mt-2 max-w-sm">
-                Pair your ESP32 device in Settings or enable demo mode to view real-time ECG simulation.
-              </p>
-            </div>
-          </div>
-        </div>
+        <p className="text-sm text-slate-300">
+          Pair a sensor hub in <Link to="/settings" className="inline-flex min-h-11 items-center text-slate-100 underline underline-offset-4">Settings</Link> to view ECG input.
+        </p>
       )}
 
-      {/* Real-time ECG Parameters Grid */}
-      <div className="space-y-2.5 pt-1" aria-label="ECG telemetry parameters">
+      {(equipment || preview) && <div className="space-y-2.5 pt-1" aria-label="ECG telemetry parameters">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-mono font-bold tracking-wider uppercase text-slate-300 flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
             <span>ECG Signal Parameters</span>
           </h3>
-          <span className="text-[11px] font-mono text-slate-400">
-            {isLive ? 'Hardware Stream Active' : isPreview ? 'Simulated Signal Active' : 'Sensor Hub Standby'}
-          </span>
         </div>
 
-        <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
           {/* Raw ADC */}
           <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 shadow-xs flex flex-col justify-between">
             <dt className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Raw ADC</dt>
@@ -159,7 +126,6 @@ export function ECGWaveform() {
               {rawAdc != null ? rawAdc : '—'}
               <span className="text-[10px] font-normal text-slate-400"> / 4095</span>
             </dd>
-            <span className="text-[10px] font-mono text-slate-400 mt-0.5">12-bit AD8232</span>
           </div>
 
           {/* Voltage / Input Estimate */}
@@ -169,16 +135,6 @@ export function ECGWaveform() {
               {millivolts != null ? millivolts : '—'}
               <span className="text-[10px] font-normal text-slate-400"> mV</span>
             </dd>
-            <span className="text-[10px] font-mono text-slate-400 mt-0.5">3.3V Full Scale</span>
-          </div>
-
-          {/* Sampling Rate */}
-          <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 shadow-xs flex flex-col justify-between">
-            <dt className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Sample Rate</dt>
-            <dd className="text-xl font-bold font-mono text-emerald-300 mt-1">
-              50 Hz
-            </dd>
-            <span className="text-[10px] font-mono text-slate-400 mt-0.5">20ms Window</span>
           </div>
 
           {/* Lead Quality */}
@@ -190,7 +146,6 @@ export function ECGWaveform() {
             }`}>
               {leadStatus}
             </dd>
-            <span className="text-[10px] font-mono text-slate-400 mt-0.5">RA/LA/RL Sensing</span>
           </div>
 
           {/* Clipped Readings */}
@@ -200,7 +155,6 @@ export function ECGWaveform() {
               {clippedSamples}
               <span className="text-[10px] font-normal text-slate-400"> / {totalSamples || '—'}</span>
             </dd>
-            <span className="text-[10px] font-mono text-slate-400 mt-0.5">Saturation Guard</span>
           </div>
 
           {/* Rhythm Status */}
@@ -209,7 +163,6 @@ export function ECGWaveform() {
             <dd className="text-xs font-bold font-mono text-white mt-1 leading-snug">
               {rhythmAssessment}
             </dd>
-            <span className="text-[10px] font-mono text-slate-400 mt-0.5">Analog Front-End</span>
           </div>
         </dl>
 
@@ -217,7 +170,7 @@ export function ECGWaveform() {
           {leadStatus === 'Leads Off' ? '⚠️ Check electrode placement (RA, LA, RL). ' : ''}
           Continuous AD8232 analog front-end telemetry streamed via ESP32 ADC. Voltage estimate calibrated to 3.3V full-scale reference.
         </p>
-      </div>
+      </div>}
     </section>
   );
 }

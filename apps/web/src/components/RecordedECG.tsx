@@ -103,72 +103,35 @@ export function RecordedECG({ device, connected }: { device: string; connected: 
 
       {error && <p role="status" className="text-sm text-critical font-mono">{error}</p>}
 
-      <div className="text-xs text-slate-400 font-mono flex justify-between">
-        <span>{hasTrace ? '4095 ADC counts' : 'ADC Baseline (12-bit)'}</span>
-        <span>{hasTrace ? `${points.length} samples loaded` : 'Standby Mode'}</span>
-      </div>
-
-      <div className="relative rounded-xl overflow-hidden border border-white/10 bg-[#060B14] p-1 shadow-inner">
-        <svg
-          viewBox="0 0 720 180"
-          preserveAspectRatio="none"
-          className="w-full h-44"
-          role="img"
-          aria-label="Recorded raw ECG input, 0 to 4095 ADC counts over the last four seconds. Gaps show missing samples or lead-off."
-        >
-          <defs>
-            <pattern id="rec-ecg-grid-dark" width="24" height="24" patternUnits="userSpaceOnUse">
-              <path d="M24 0H0V24" fill="none" stroke="rgba(56, 189, 248, 0.08)" strokeWidth="0.75" />
-            </pattern>
-            <filter id="rec-cyan-glow" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="0" stdDeviation="2.5" floodColor="#38BDF8" floodOpacity="0.85" />
-            </filter>
-          </defs>
-          <rect width="720" height="180" fill="url(#rec-ecg-grid-dark)" />
-          <path d="M0 10H720 M0 90H720 M0 170H720" fill="none" stroke="rgba(56, 189, 248, 0.15)" />
-          {hasTrace ? (
-            <path d={path} fill="none" stroke="#38BDF8" strokeWidth="2.2" filter="url(#rec-cyan-glow)" />
-          ) : (
-            <path
-              d="M0 90H720"
-              fill="none"
-              stroke="rgba(56, 189, 248, 0.35)"
-              strokeWidth="1.5"
-              strokeDasharray="6 4"
-            />
-          )}
-        </svg>
-
-        {!hasTrace && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none p-4 bg-[#060B14]/50 backdrop-blur-[1px]">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0A1322]/90 border border-white/10 shadow-lg">
-              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-              <span className="font-mono text-xs font-semibold text-cyan-300 uppercase tracking-wide">
-                Awaiting ECG Telemetry Samples
-              </span>
-            </div>
-            <p className="font-mono text-[11px] text-slate-400 text-center mt-2 max-w-sm">
-              ESP32 ADC stream online. Waveform will draw live as sample packets are uploaded.
-            </p>
+      {hasTrace && (
+        <>
+          <div className="text-xs text-slate-400 font-mono">4095 ADC counts</div>
+          <div className="rounded-xl overflow-hidden border border-white/10 bg-[#060B14]">
+            <svg
+              viewBox="0 0 720 180"
+              preserveAspectRatio="none"
+              className="w-full h-44"
+              role="img"
+              aria-label="Recorded raw ECG input, 0 to 4095 ADC counts over the last four seconds. Gaps show missing samples or lead-off."
+            >
+              <defs>
+                <pattern id="rec-ecg-grid-dark" width="24" height="24" patternUnits="userSpaceOnUse">
+                  <path d="M24 0H0V24" fill="none" stroke="rgba(56, 189, 248, 0.08)" strokeWidth="0.75" />
+                </pattern>
+              </defs>
+              <rect width="720" height="180" fill="url(#rec-ecg-grid-dark)" />
+              <path d="M0 10H720 M0 90H720 M0 170H720" fill="none" stroke="rgba(56, 189, 248, 0.15)" />
+              <path d={path} fill="none" stroke="#38BDF8" strokeWidth="2.2" />
+            </svg>
           </div>
-        )}
-      </div>
-
-      <div className="text-xs text-slate-400 font-mono flex flex-wrap justify-between gap-2">
-        <span>0 ADC · −4 seconds</span>
-        <span>{hasTrace ? 'Latest' : 'Channel Ready'}</span>
-      </div>
-
-      {hasTrace ? (
-        <p className="text-xs text-slate-400 leading-relaxed font-mono">
-          {points.length} loaded samples · {clipped} clipped while leads attached. Last sample:{' '}
-          {new Date(points.at(-1)!.time).toLocaleTimeString()}. Gaps are not interpolated. This raw input is not
-          a calibrated clinical ECG.
-        </p>
-      ) : (
-        <p className="text-xs text-slate-400 font-mono">
-          Telemetry channel active. Connect AD8232 electrode leads to initiate cardiac signal acquisition.
-        </p>
+          <div className="text-xs text-slate-400 font-mono flex flex-wrap justify-between gap-2">
+            <span>0 ADC · −4 seconds</span><span>Latest</span>
+          </div>
+          <p className="text-xs text-slate-400 leading-relaxed font-mono">
+            {points.length} loaded samples · {clipped} clipped while leads attached. Last sample:{' '}
+            {new Date(points.at(-1)!.time).toLocaleTimeString()}. Raw sensor input with gaps preserved.
+          </p>
+        </>
       )}
 
       {points.length > 0 && (

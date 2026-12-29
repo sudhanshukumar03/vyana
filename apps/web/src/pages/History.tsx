@@ -1,7 +1,7 @@
 import {EquipmentHistory} from '../components/EquipmentHistory';
 import { useHealthStore } from '../store/useHealthStore';
 import { isGeneratedSource, readingSourceLabel } from '../services/equipment';
-import { Clock, Download, Filter } from 'lucide-react';
+import { Download, Filter } from 'lucide-react';
 import { useEffect, useState, useMemo } from 'react';
 import { apiJson } from '../services/api';
 import { mergeHistory } from '../store/useHealthStore';
@@ -39,35 +39,6 @@ function HistoryPages() {
   }, [historicalVitals, cursor]);
 
   const oldest = rows[0];
-
-  const stats = useMemo(() => {
-    if (!rows.length) return null;
-    let sumHr = 0, sumSpo2 = 0, minHr = Infinity, maxHr = -Infinity, abnormal = 0;
-    for (const r of rows) {
-      sumHr += r.heart_rate;
-      sumSpo2 += r.spo2;
-      if (r.heart_rate < minHr) minHr = r.heart_rate;
-      if (r.heart_rate > maxHr) maxHr = r.heart_rate;
-      if (
-        r.heart_rate > 100 ||
-        r.heart_rate < 50 ||
-        r.spo2 < 95 ||
-        r.temperature > 37.8 ||
-        r.temperature < 35.5 ||
-        r.ecg_status !== 'Normal'
-      ) {
-        abnormal++;
-      }
-    }
-    return {
-      count: rows.length,
-      avgHr: Math.round(sumHr / rows.length),
-      minHr: Number.isFinite(minHr) ? minHr : 0,
-      maxHr: Number.isFinite(maxHr) ? maxHr : 0,
-      avgSpo2: Math.round(sumSpo2 / rows.length),
-      abnormal,
-    };
-  }, [rows]);
 
   const filteredRows = useMemo(() => {
     if (!filterAbnormal) return rows;
@@ -114,8 +85,6 @@ function HistoryPages() {
     <div className="page-stack max-w-6xl mx-auto w-full space-y-6">
       <PageHeader
         title="History"
-        description="Browse your saved readings, from the newest observations to earlier records."
-        icon={Clock}
         action={
           <button
             type="button"
@@ -128,58 +97,6 @@ function HistoryPages() {
           </button>
         }
       />
-
-      {stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-          <div className="surface p-4 rounded-2xl border border-line bg-surface shadow-xs">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted block mb-1">
-              Readings Logged
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <strong className="text-xl font-bold font-mono text-ink">{stats.count}</strong>
-              <span className="text-xs text-muted">records</span>
-            </div>
-            <p className="text-[11px] text-muted mt-1">Current page window</p>
-          </div>
-
-          <div className="surface p-4 rounded-2xl border border-line bg-surface shadow-xs">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted block mb-1">
-              Heart Rate Range
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <strong className="text-xl font-bold font-mono text-ink">{stats.minHr}–{stats.maxHr}</strong>
-              <span className="text-xs text-muted">bpm</span>
-            </div>
-            <p className="text-[11px] text-muted mt-1">Avg: {stats.avgHr} bpm</p>
-          </div>
-
-          <div className="surface p-4 rounded-2xl border border-line bg-surface shadow-xs">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted block mb-1">
-              Average SpO₂
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <strong className="text-xl font-bold font-mono text-ink">{stats.avgSpo2}%</strong>
-              <span className="text-xs text-muted">capillary</span>
-            </div>
-            <p className="text-[11px] text-muted mt-1">{stats.avgSpo2 >= 95 ? 'Normoxic range' : 'Review needed'}</p>
-          </div>
-
-          <div className="surface p-4 rounded-2xl border border-line bg-surface shadow-xs">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted block mb-1">
-              Triage Flagged
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <strong className={`text-xl font-bold font-mono ${stats.abnormal > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
-                {stats.abnormal}
-              </strong>
-              <span className="text-xs text-muted">observations</span>
-            </div>
-            <p className="text-[11px] text-muted mt-1">
-              {stats.abnormal > 0 ? 'Abnormal parameters found' : 'All parameters normal'}
-            </p>
-          </div>
-        </div>
-      )}
 
       <div className="table-toolbar flex items-center justify-between flex-wrap gap-3" aria-label="History pages">
         <div className="flex items-center gap-2">
@@ -202,6 +119,7 @@ function HistoryPages() {
         <div className="flex items-center gap-3">
           <button
             type="button"
+            aria-pressed={filterAbnormal}
             onClick={() => setFilterAbnormal(v => !v)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all shadow-2xs ${
               filterAbnormal
@@ -210,7 +128,7 @@ function HistoryPages() {
             }`}
           >
             <Filter className="w-3.5 h-3.5" />
-            {filterAbnormal ? `Showing abnormal only (${filteredRows.length})` : 'Filter abnormal'}
+            {filterAbnormal ? 'Showing abnormal only' : 'Filter abnormal'}
           </button>
           <span role="status" className="text-xs font-semibold text-slate-600 bg-surface-soft px-3 py-1.5 rounded-xl border border-line">
             {loading ? 'Loading history…' : `Page ${cursors.length+1} · ${filteredRows.length} readings`}

@@ -5,13 +5,13 @@ import { apiFetch, apiJson, setToken, clearToken, setUnauthorizedHandler, setRef
 import type { AuthResult } from '../services/api';
 import type {ManualSosResult} from '../../../../shared/types/sos';
 import type {GoogleHealthOverview} from '../../../../shared/types/google-health';
-import type { VitalReading, DailyActivity, HealthAlert, DeviceStatus, HealthInsight, InsightResponse, Profile, Contact, Freshness, HealthSummary, HealthUpdate } from '../../../../shared/types/health';
+import type { VitalReading, DailyActivity, HealthAlert, DeviceStatus, HealthInsight, InsightResponse, Profile, Contact, Freshness, HealthSummary, HealthUpdate, WellnessAssessment } from '../../../../shared/types/health';
 export type { VitalReading as Vitals, HealthAlert as Alert, DeviceStatus, HealthInsight, Profile, Contact } from '../../../../shared/types/health';
 export interface AuthUser { id: number; email: string }
 interface HealthState {
   token: string | null; user: AuthUser | null; authReady: boolean; authError: string; error: string;
   vitals: VitalReading | null; activity: DailyActivity | null; alerts: HealthAlert[]; device: DeviceStatus | null;
-  insights: HealthInsight[]; insightsOffline: boolean | null; wellnessScore: number | null; freshness: Freshness;
+  insights: HealthInsight[]; insightsOffline: boolean | null; wellnessScore: number | null; wellnessAssessment: WellnessAssessment | null; freshness: Freshness;
   isConnected: boolean; isSocketConnected: boolean; lastUpdated: Date | null;
   historicalVitals: VitalReading[]; profile: Profile | null;
   profileLoaded: boolean; showOnboarding: boolean; contacts: Contact[];
@@ -31,7 +31,7 @@ interface HealthState {
   triggerSos: (note?: string, requestId?: string) => Promise<ManualSosResult|null>;
   updateAlert: (id: number, action: 'acknowledge' | 'resolve') => Promise<void>;
 }
-const empty = () => ({ vitals:null,activity:null,alerts:[],device:null,insights:[],insightsOffline:null,wellnessScore:null,
+const empty = () => ({ vitals:null,activity:null,alerts:[],device:null,insights:[],insightsOffline:null,wellnessScore:null,wellnessAssessment:null,
   freshness:{state:'missing',age_seconds:null,stale_seconds:30} as Freshness,
   isConnected:false,isSocketConnected:false,lastUpdated:null,historicalVitals:[],
   profile:null,profileLoaded:false,showOnboarding:false,contacts:[],error:'',googleActivity:null,googleActivityError:'',isGoogleActivitySyncing:false });
@@ -107,11 +107,14 @@ export const useHealthStore=create<HealthState>((set,get)=>{
         const sameSource=(!current.device||current.device.id===data.device?.id)&&(!current.vitals||current.vitals.device_id===data.device?.id);
         const incoming=data.vitals?.device_id===data.device?.id?data.vitals:null;
         const latest=sameSource&&current.vitals&&(!incoming||Date.parse(current.vitals.timestamp)>Date.parse(incoming.timestamp))?current.vitals:incoming;
+        const scoreMatches=latest?.id===incoming?.id;
         const useRules=!sameSource||current.insightsOffline!==false||Date.now()-insightsAt>60000||data.insights.some(item=>item.type==='critical'||item.type==='warning');
         set({vitals:latest,activity:startedGoogleRevision===googleRevision?data.activity:current.activity,device:reconcileDevice(current.device,data.device),
           ...(profileRevision===startedProfileRevision?{profile:data.profile||{onboarded:false},profileLoaded:true}:{}),
           alerts:[...new Map([...alerts,...[...recentAlertEvents.values()].filter(event=>event.revision>startedAlertRevision).map(event=>event.alert)].map(alert=>[alert.id,alert])).values()],
-          insights:useRules?data.insights:current.insights,insightsOffline:useRules?true:current.insightsOffline,wellnessScore:data.wellness_score,
+          insights:useRules?data.insights:current.insights,insightsOffline:useRules?true:current.insightsOffline,
+          wellnessScore:scoreMatches?data.wellness_score:current.wellnessScore,
+          wellnessAssessment:scoreMatches?data.wellness_assessment??null:current.wellnessAssessment,
           freshness:data.freshness,isConnected:true,lastUpdated:new Date(),error:'',
           historicalVitals:mergeHistory(sameSource?current.historicalVitals:[],vitals.filter(row=>row.device_id===data.device?.id))});
         get().tick();
@@ -164,8 +167,11 @@ export const useHealthStore=create<HealthState>((set,get)=>{
         if(socketEpoch!==getSessionEpoch())return;
         const source=update.type==='device'?update.data.id:update.data.device_id;
         if(get().device && source!==get().device?.id){void get().fetchInitialData();return;}
-        if(update.type==='vitals')set(state=>({vitals:!state.vitals||Date.parse(update.data.timestamp)>=Date.parse(state.vitals.timestamp)?update.data:state.vitals,
-          historicalVitals:mergeHistory(state.historicalVitals,[update.data]),lastUpdated:new Date()}));
+        if(update.type==='vitals')set(state=>{
+          const vitals=!state.vitals||Date.parse(update.data.timestamp)>=Date.parse(state.vitals.timestamp)?update.data:state.vitals;
+          return {vitals,historicalVitals:mergeHistory(state.historicalVitals,[update.data]),lastUpdated:new Date(),
+            ...(vitals.ecg_status!=='Normal'?{wellnessScore:null,wellnessAssessment:{status:'unclassified_ecg' as const}}:{})};
+        });
         // Legacy device activity remains in its owned history API, outside product activity.
         if(update.type==='device' && (update.data.active || !get().device))set(state=>({device:reconcileDevice(state.device,update.data)}));
         get().tick();
@@ -183,7 +189,7 @@ export const useHealthStore=create<HealthState>((set,get)=>{
       const {vitals,device,freshness}=get();const now=Date.now()+clockOffset;
       const age=vitals?(now-Date.parse(vitals.timestamp))/1000:null;
       const state=!vitals?'missing':age!==null&&age>=-5&&age<=freshness.stale_seconds?'fresh':'stale';
-      set({freshness:{...freshness,state,age_seconds:age},...(state!=='fresh'?{wellnessScore:null}:{}),
+      set({freshness:{...freshness,state,age_seconds:age},...(state!=='fresh'?{wellnessScore:null,wellnessAssessment:{status:state}}:{}),
         ...(device?{device:{...device,connected:Boolean(device.connected&&device.last_seen&&now-Date.parse(device.last_seen)<=freshness.stale_seconds*1000)}}:{})});
     },
     fetchProfile:async()=>{

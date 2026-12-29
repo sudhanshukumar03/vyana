@@ -113,6 +113,20 @@ test('provider sync failure is visible and keeps recorded activity',async({page}
   await expect(page.getByText('Activity checked.',{exact:true})).toHaveCount(0);
 });
 
+test('a rejected connection offers reconnect beside the sync status and keeps cached steps',async({page})=>{
+  const overview=await fixture(page,true,true);
+  overview.error_code='reconnect_required';
+  await page.route('**/api/v1/integrations/google-health/connect',route=>route.fulfill({json:{url:'https://accounts.google.com/'}}));
+  await page.route('https://accounts.google.com/',route=>route.fulfill({body:'Google connection fixture',contentType:'text/plain'}));
+  await page.goto('/activity');
+  await expect(page.getByTestId('activity-steps')).toHaveText('1,234');
+  await expect(page.getByRole('alert')).toHaveText('Reconnect Google Health to resume syncing.');
+  const request=page.waitForRequest('**/api/v1/integrations/google-health/connect');
+  await page.getByRole('button',{name:'Reconnect Google Health',exact:true}).click();
+  expect((await request).method()).toBe('POST');
+  await expect(page).toHaveURL('https://accounts.google.com/');
+});
+
 test('intraday activity shows the busiest recorded period, exact timestamps and missing hours',async({page})=>{
   await fixture(page,true,true);await page.goto('/activity');
   await expect(page.getByText('Live readings only',{exact:true})).toHaveCount(0);
@@ -138,15 +152,45 @@ test('intraday activity shows the busiest recorded period, exact timestamps and 
 });
 
 test('activity page fits small and large screens with usable controls',async({page},info)=>{
-  await fixture(page,true,true);await page.goto('/activity');
+  const overview=await fixture(page,true,true);
+  overview.days.unshift(...[620,0,940,760,1050].map((steps,index)=>({date:`2026-10-${23+index}`,steps,distance_km:null})));
+  await page.goto('/activity');
+  await expect(page.getByTitle('Oct 29: 1,234 steps')).toHaveAttribute('aria-current','date');
+  const stepsPanel=page.getByRole('region',{name:'Recorded steps',exact:true});
+  await expect(stepsPanel.getByRole('region',{name:'Statistics',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Your week in movement'})).toHaveCount(0);
+  await expect(page.getByLabel('Current date',{exact:true})).toHaveCount(0);
+  await expect(page.getByLabel('Hardware telemetry status',{exact:true})).toHaveCount(0);
+  const utilities=page.locator('.workspace-page-actions');
+  await expect(utilities.getByRole('link',{name:'SOS Emergency',exact:true})).toHaveAttribute('href','/emergency#sos');
+  await expect(utilities.locator('a[href="/profile"]')).toHaveCount(0);
   for(const width of [320,390,768,1440]) {
     await page.setViewportSize({width,height:950});await expect(page.getByTestId('activity-steps')).toHaveText('1,234');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-    const offenders=await page.locator('button,a,input,select,textarea,summary').evaluateAll(buttons=>buttons.filter(button=>{
-      const r=button.getBoundingClientRect(),style=getComputedStyle(button);
-      return style.display!=='none'&&style.visibility!=='hidden'&&r.width>0&&r.height>0&&(r.width<44||r.height<44);
-    }).map(button=>button.textContent));
+    const offenders=await page.locator('.activity-page').locator('button,a,input,select,textarea,summary').evaluateAll(controls=>controls.flatMap(control=>{
+      if(!(control instanceof HTMLElement)||!control.checkVisibility({visibilityProperty:true}))return [];
+      return control.offsetWidth<44||control.offsetHeight<44?[control.getAttribute('aria-label')||control.textContent]:[];
+    }));
     expect(offenders).toEqual([]);
+    if(width===320) {
+      await utilities.getByRole('button',{name:'Open navigation',exact:true}).click();
+      const drawer=page.getByRole('dialog',{name:'Main navigation',exact:true});
+      await expect(drawer).toBeVisible();
+      await drawer.getByRole('button',{name:'Close navigation',exact:true}).click();
+      await expect(drawer).toHaveCount(0);
+    }
+    if(width===320||width===1440) {
+      const bell=utilities.getByRole('button',{name:/^Notifications,/});
+      await bell.click();
+      const notifications=utilities.getByRole('region',{name:'Notifications',exact:true});
+      await expect(notifications).toBeVisible();
+      const panel=await notifications.boundingBox();
+      expect(panel).not.toBeNull();
+      expect(panel!.x).toBeGreaterThanOrEqual(0);
+      expect(panel!.x+panel!.width).toBeLessThanOrEqual(width);
+      await page.keyboard.press('Escape');
+      await expect(bell).toBeFocused();
+    }
     await page.getByRole('heading',{name:'Activity',exact:true}).scrollIntoViewIfNeeded();
     await page.screenshot({path:info.outputPath(`activity-${width}.png`)});
     const records=page.getByRole('region',{name:'Timestamped activity records'});

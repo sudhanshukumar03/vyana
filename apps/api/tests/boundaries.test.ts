@@ -52,7 +52,7 @@ test('AI capacity rejects before upload parsing and releases slots after complet
   const query=jest.fn(async(sql:string)=>({rows:sql.includes('JOIN sessions')?[owner]:[{sample_count:1,average_heart_rate:72}]}));
   const runtime=createApplication({query} as unknown as Pool,config);
   jest.mocked(summary).mockResolvedValue({vitals:null,activity:null,profile:null,alerts:[],insights:[],wellness_score:null,
-    device:null,wellness_version:'prototype-v2',freshness:{state:'missing',age_seconds:null,stale_seconds:30},server_time:new Date().toISOString()});
+    device:null,wellness_assessment:{status:'no_baseline'},wellness_version:'prototype-v2',freshness:{state:'missing',age_seconds:null,stale_seconds:30},server_time:new Date().toISOString()});
   const pending:Array<(value:{data:unknown})=>void>=[];
   jest.mocked(axios.post).mockImplementation(()=>new Promise(resolve=>pending.push(resolve)));
   try {
@@ -97,7 +97,7 @@ test('report analysis receives only authenticated account context and preserves 
   });
   const runtime=createApplication({query} as unknown as Pool,config);
   jest.mocked(summary).mockResolvedValue({vitals:null,activity:null,profile:{full_name:'Private name',user_id:1,goal:'General wellness'},
-    alerts:[],insights:[],wellness_score:null,device:null,wellness_version:'prototype-v2',
+    alerts:[],insights:[],wellness_score:null,device:null,wellness_assessment:{status:'no_baseline'},wellness_version:'prototype-v2',
     freshness:{state:'missing',age_seconds:null,stale_seconds:30},server_time:new Date().toISOString()} as Awaited<ReturnType<typeof summary>>);
   const response={summary:'Synthetic report review',sections:[{title:'Limits',items:['Readings are missing']}],
     discussion_points:['What follow-up is appropriate?'],document_status:'readable',source:'gemini',reason:null,

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { MetricRow } from '../components/MetricRow';
 import { TrendsChart } from '../components/TrendsChart';
 import { DeviceStatus } from '../components/BottomSection';
@@ -7,8 +8,18 @@ import { format } from 'date-fns';
 import { AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { currentSensorReadings, liveEquipment, readingSourceLabel } from '../services/equipment';
-import { HealthReviewSection } from '../components/HealthReview';
 import { ECGWaveform } from '../components/ECGWaveform';
+import { PageHeader } from '../components/PageHeader';
+
+function DashboardEcg() {
+  const [ecgExpanded, setEcgExpanded] = useState(false);
+  return (
+    <details className="surface dashboard-ecg" onToggle={event => setEcgExpanded(event.currentTarget.open)}>
+      <summary>ECG waveform</summary>
+      {ecgExpanded && <ECGWaveform />}
+    </details>
+  );
+}
 
 export function Dashboard() {
   const { vitals, activity, alerts, device, historicalVitals, freshness, previewEnabled, previewFields } = useSensorPresentation();
@@ -25,7 +36,7 @@ export function Dashboard() {
   }
   return (
     <div className="page-stack dashboard-page">
-      <h1 className="sr-only">Dashboard</h1>
+      <PageHeader title="Dashboard" />
       {criticalVitals.length > 0 && <div role="alert" aria-live="assertive" className="flex items-start gap-3 rounded-xl border border-critical bg-critical-bg px-5 py-4 text-critical">
         <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
         <div><p className="font-semibold text-sm">Critical reading{criticalVitals.length > 1 ? 's' : ''} detected</p>
@@ -48,14 +59,11 @@ export function Dashboard() {
         </div>
         <MetricRow data={{ ...vitals, steps: activity?.steps }} equipment={previewEnabled?null:equipment} previewFields={previewFields} />
       </section>
-      {(device?.active || previewEnabled) && <ECGWaveform />}
       <div className="dashboard-main">
         <div>{previewEnabled && historicalVitals.some(row=>row.source==='DisplayPreview') && <p className="text-xs text-muted mb-2">Preview history: generated values</p>}<TrendsChart data={chartData} /></div>
         <DeviceStatus alerts={alerts} device={device} />
       </div>
-        <section className="surface dashboard-review">
-          <HealthReviewSection compact/>
-        </section>
+      {(device?.active || previewEnabled) && <DashboardEcg />}
     </div>
   );
 }

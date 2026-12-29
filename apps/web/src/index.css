@@ -1,15 +1,19 @@
 @import "tailwindcss";
 @import "./app.css";
 @import "./premium.css";
+@import "./sidebar.css";
+@import "./pages/activity.css";
+@import "./pages/wellness.css";
+@import "./pages/emergency.css";
 
 @font-face { font-family:'DM Sans'; src:url('/fonts/dmsans-latin.woff2') format('woff2'); font-style:normal; font-weight:100 1000; font-display:swap; }
 @font-face { font-family:'Manrope'; src:url('/fonts/manrope-latin.woff2') format('woff2'); font-style:normal; font-weight:200 800; font-display:swap; }
 
 @theme {
-  --font-sans: 'Plus Jakarta Sans', 'Inter', 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-display: 'Plus Jakarta Sans', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-editorial: 'Plus Jakarta Sans', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-editorial: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   /* Vyana: mineral surfaces, ink navigation and cobalt actions. */
   --color-canvas: #f4f6fa;

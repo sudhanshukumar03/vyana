@@ -109,6 +109,7 @@ export async function geocodeSearchWithGeoapify(
     if (!first || !first.geometry?.coordinates) return null;
 
     const [lon, lat] = first.geometry.coordinates;
+    if (!Number.isFinite(lat)||Math.abs(lat)>90||!Number.isFinite(lon)||Math.abs(lon)>180)return null;
     const props = first.properties || {};
 
     return {
@@ -151,7 +152,7 @@ export async function reverseGeocodeWithGeoapify(
     return {
       lat,
       lon,
-      formatted: cleanStr(props.formatted || props.name || `${lat.toFixed(4)}, ${lon.toFixed(4)}`),
+      formatted: cleanStr(props.formatted || props.name),
       city: cleanStr(props.city),
       state: cleanStr(props.state),
       country: cleanStr(props.country),
@@ -185,7 +186,7 @@ export async function fetchHospitalsWithGeoapify(
     }
 
     const data = (await res.json()) as GeoapifyResponse;
-    if (!Array.isArray(data.features)) return [];
+    if (!Array.isArray(data.features)) throw new Error('Facility search returned an invalid response.');
 
     return data.features
       .map((f, idx): HospitalFacility | null => {
@@ -194,6 +195,7 @@ export async function fetchHospitalsWithGeoapify(
 
         const hLon = coords[0];
         const hLat = coords[1];
+        if (!Number.isFinite(hLat)||Math.abs(hLat)>90||!Number.isFinite(hLon)||Math.abs(hLon)>180)return null;
         const props = f.properties || {};
         const raw = props.datasource?.raw || {};
 
@@ -203,7 +205,9 @@ export async function fetchHospitalsWithGeoapify(
           '';
 
         const isEmergency=raw.emergency==='yes';
-        const isUrgent=/clinic/i.test(String(raw.healthcare||''))||(props.categories??[]).some(category=>category==='healthcare.clinic_or_praxis'||category.startsWith('healthcare.clinic_or_praxis.'));
+        const categories=props.categories??[];
+        const isHospital=raw.healthcare==='hospital'||categories.some(category=>category==='healthcare.hospital'||category.startsWith('healthcare.hospital.'));
+        const isClinic=raw.healthcare==='clinic'||categories.some(category=>category==='healthcare.clinic_or_praxis'||category.startsWith('healthcare.clinic_or_praxis.'));
 
         // Parse bed count if present
         let bedcount: number | null = null;
@@ -243,9 +247,7 @@ export async function fetchHospitalsWithGeoapify(
           id: `geo-${props.place_id || `${idx}-${hLat}-${hLon}`}`,
           name,
           type: isEmergency ? 'emergency' : 'facility',
-          categoryLabel: isUrgent
-              ? 'Clinic'
-              : 'Healthcare facility',
+          categoryLabel: isHospital?'Hospital':isClinic?'Clinic':'Healthcare facility',
           address,
           city: cleanStr(props.city) || undefined,
           state: cleanStr(props.state) || undefined,

@@ -7,7 +7,8 @@ import {asyncRoute,HttpError} from './auth';
 export function locationRoutes(keys:{geoapifyKey?:string;ninjasKey?:string}={}) {
   const router=Router();
   router.use(rateLimit({windowMs:60000,limit:30,keyGenerator:(_req,res)=>String(res.locals.user.id),standardHeaders:'draft-8',legacyHeaders:false}));
-  const coords=z.object({lat:z.coerce.number().min(-90).max(90),lon:z.coerce.number().min(-180).max(180)});
+  const coordinate=(bound:number)=>z.string().trim().min(1).transform(Number).pipe(z.number().min(-bound).max(bound));
+  const coords=z.object({lat:coordinate(90),lon:coordinate(180)});
   async function provider(url:string,params:object,key?:string,ninjas=false) {
     if(!key)throw new HttpError(503,'Location search is not configured. Add the provider key on the API server.');
     try {return (await axios.get(url,{params:ninjas?params:{...params,apiKey:key},headers:ninjas?{'X-Api-Key':key}:{},timeout:8000,maxRedirects:0,maxContentLength:1048576})).data;}

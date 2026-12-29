@@ -1,8 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Activity, ArrowRight, ChartNoAxesCombined, Eye, EyeOff, Loader2, ShieldCheck, Info } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Loader2, ShieldCheck, Info } from 'lucide-react';
 import { useHealthStore } from '../store/useHealthStore';
 import { BrandLogo } from '../components/BrandLogo';
-import { AiRobotIcon } from '../components/AiRobotIcon';
 import './auth.css';
 
 export default function Login() {
@@ -71,22 +70,20 @@ export default function Login() {
     setShowPassword(false);
     setConfirmPassword('');
     useHealthStore.setState({ authError: '' });
-    requestAnimationFrame(() => heading.current?.focus());
+    requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
   };
 
   return (
-    <main className="auth-page" aria-labelledby="auth-heading">
+    <main className={`auth-page${isRegister ? ' auth-page-register' : ''}`} aria-labelledby="auth-heading">
       <aside className="auth-story" aria-label="About Vyana">
         <BrandLogo variant="auth" inverse className="auth-story-brand" />
         <div className="auth-story-copy">
-          <p className="auth-story-title">Your health,<br />in harmony.</p>
-          <p className="auth-story-description">A clearer view of your vitals, trends<br className="auth-story-break" /> and everyday wellbeing.</p>
+          <p className="auth-story-title"><span>Your health,</span> <span>in one place.</span></p>
+          <p className="auth-story-description">See your latest vitals, follow changes over time, and revisit your health reports.</p>
         </div>
-        <ul className="auth-story-features" aria-label="What you can follow with Vyana">
-          <li><Activity aria-hidden="true" /><span>Daily vitals</span></li>
-          <li><ChartNoAxesCombined aria-hidden="true" /><span>Personal trends</span></li>
-          <li><AiRobotIcon className="w-4 h-4 rounded-xs" /><span>AI guidance</span></li>
-        </ul>
       </aside>
 
       <section className="auth-main" aria-label={isRegister ? 'Create account' : 'Sign in'}>
@@ -95,15 +92,13 @@ export default function Login() {
             <h1 id="auth-heading" ref={heading} tabIndex={-1} className="auth-title">
               {isRegister ? 'Create your account' : 'Welcome back'}
             </h1>
-            <p className="auth-subtitle">
-              {isRegister ? 'Follow your daily vitals and see your health in perspective.' : 'Sign in to your personal health dashboard.'}
-            </p>
+            {!isRegister && <p className="auth-subtitle">Sign in to your personal health dashboard.</p>}
           </header>
 
           <form onSubmit={submit} className="auth-card" aria-busy={busy}>
             <div className="auth-fields">
               {isRegister && (
-                <div>
+                <div className="auth-field-wide">
                   <label htmlFor="full-name" className="auth-field-label">Full Name</label>
                   <div className="auth-input-wrap">
                     <input
@@ -120,7 +115,7 @@ export default function Login() {
                 </div>
               )}
 
-              <div>
+              <div className="auth-field-wide">
                 <label htmlFor="email" className="auth-field-label">Email</label>
                 <div className="auth-input-wrap">
                   <input
@@ -141,8 +136,8 @@ export default function Login() {
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label htmlFor="password" className="auth-field-label mb-0">Password</label>
+                <div className="auth-password-label">
+                  <label htmlFor="password" className="auth-field-label">Password</label>
                   {!isRegister && (
                     <button
                       type="button"
@@ -190,7 +185,7 @@ export default function Login() {
                       autoComplete="new-password"
                       value={confirmPassword}
                       onChange={event => setConfirmPassword(event.target.value)}
-                      placeholder="Re-enter your password"
+                      placeholder="Repeat password"
                       aria-describedby={error ? 'auth-error' : undefined}
                       aria-invalid={Boolean(localError && password !== confirmPassword)}
                       className="auth-input"
@@ -200,7 +195,7 @@ export default function Login() {
               )}
 
               {isRegister && (
-                <label className="flex items-start gap-2.5 text-xs text-muted cursor-pointer mt-1">
+                <label className="auth-field-wide flex items-start gap-2.5 text-xs text-muted cursor-pointer mt-1">
                   <input
                     type="checkbox"
                     checked={termsAccepted}

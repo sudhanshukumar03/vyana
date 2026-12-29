@@ -19,6 +19,7 @@ export const simulateVitalsSchema = z.object({
   ecg_status: z.enum(['Normal', 'Irregular', 'Leads Off', 'Unknown']),
   generate_ecg_batch: z.boolean().default(true),
   source: z.literal(SIMULATION_SOURCE).default(SIMULATION_SOURCE),
+  activate: z.boolean().default(false),
 }).strict();
 
 export interface SimulationResult {
@@ -31,18 +32,41 @@ export interface SimulationResult {
 /**
  * Keep generated data on a dedicated device. Selection is an explicit user action.
  */
-export async function ensureSimulatorDevice(pool: Pool, userId: number) {
+export async function ensureSimulatorDevice(pool: Pool, userId: number, activate = false) {
   return transaction(pool, async client => {
     await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [userId]);
     const existing = (await client.query(
       'SELECT * FROM devices WHERE user_id=$1 AND source=$2 AND revoked_at IS NULL ORDER BY id LIMIT 1',
       [userId, SIMULATION_SOURCE]
     )).rows[0];
-    if (existing) return existing;
+
+    const otherActiveCount = (await client.query(
+      'SELECT 1 FROM devices WHERE user_id=$1 AND active=TRUE AND id!=$2 AND revoked_at IS NULL',
+      [userId, existing ? existing.id : '00000000-0000-0000-0000-000000000000']
+    )).rowCount ?? 0;
+
+    const shouldActivate = activate || otherActiveCount === 0;
+
+    if (existing) {
+      if (shouldActivate && !existing.active) {
+        await client.query('UPDATE devices SET active=FALSE WHERE user_id=$1', [userId]);
+        const activated = (await client.query(
+          'UPDATE devices SET active=TRUE, connected=TRUE, last_seen=NOW() WHERE id=$1 RETURNING *',
+          [existing.id]
+        )).rows[0];
+        return activated;
+      }
+      return existing;
+    }
+
+    if (shouldActivate) {
+      await client.query('UPDATE devices SET active=FALSE WHERE user_id=$1', [userId]);
+    }
+
     return (await client.query(
-      `INSERT INTO devices (id,user_id,device_name,credential_hash,source,active,battery)
-       VALUES ($1,$2,'Back-Office Simulator',$3,$4,FALSE,NULL) RETURNING *`,
-      [randomUUID(),userId,digest(randomToken()),SIMULATION_SOURCE]
+      `INSERT INTO devices (id,user_id,device_name,credential_hash,source,active,battery,connected,last_seen)
+       VALUES ($1,$2,'Back-Office Simulator',$3,$4,$5,NULL,TRUE,NOW()) RETURNING *`,
+      [randomUUID(),userId,digest(randomToken()),SIMULATION_SOURCE,shouldActivate]
     )).rows[0];
   });
 }
@@ -131,7 +155,7 @@ export async function simulateTelemetry(
   staleSeconds: number,
   broadcast: Broadcast
 ): Promise<SimulationResult> {
-  const device = await ensureSimulatorDevice(pool, userId);
+  const device = await ensureSimulatorDevice(pool, userId, input.activate ?? false);
 
   // Each generated segment is independent. Concurrent requests must not reuse
   // a vital identity or increment an ECG sample ordinal by just one batch.
@@ -227,9 +251,10 @@ export async function seedHistoricalTelemetry(
   baseSpo2 = 98,
   baseTemp = 36.6,
   staleSeconds = 30,
-  broadcast: Broadcast = () => {}
+  broadcast: Broadcast = () => {},
+  activate = false
 ) {
-  const device = await ensureSimulatorDevice(pool, userId);
+  const device = await ensureSimulatorDevice(pool, userId, activate);
   const count = Math.min(48, Math.max(10, Math.round(hours * 2.5)));
   const now = Date.now();
   const intervalMs = (hours * 3600 * 1000) / count;
@@ -268,6 +293,7 @@ export async function seedHistoricalTelemetry(
       ecg_status: baseHeartRate > 100 || baseHeartRate < 55 ? 'Irregular' : 'Normal',
       generate_ecg_batch: true,
       source: 'BackOffice_Simulator',
+      activate,
     },
     staleSeconds,
     broadcast

@@ -1,6 +1,7 @@
 import {useState,type FormEvent} from 'react';
 import {LineChart,Line,XAxis,YAxis,Tooltip,ResponsiveContainer,ReferenceLine} from 'recharts';
-import {ArrowUpRight,ArrowDownRight,SlidersHorizontal,Plus,Flame,Info,X} from 'lucide-react';
+import {ArrowUpRight,ArrowDownRight,SlidersHorizontal,Plus,X} from 'lucide-react';
+import {Link} from 'react-router-dom';
 import {WeightScaleIcon} from './WeightScaleIcon';
 import type {HealthReview} from '../../../../shared/types/health-review';
 import type {Profile} from '../../../../shared/types/health';
@@ -12,6 +13,7 @@ import {ActivityReview} from './HealthReview';
 
 const fmt=(value:number|null|undefined,decimals=1)=>value==null?'—':value.toLocaleString(undefined,{maximumFractionDigits:decimals});
 const activities={inactive:'Inactive',low_active:'Low active',active:'Active',very_active:'Very active'};
+const weekDate=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 export function WeightEnergyReview(){
   const {data,error,loading,reload}=useHealthReview();
   const profile=useHealthStore(state=>state.profile);
@@ -24,45 +26,40 @@ export function WeightEnergyReview(){
         <section className="review-weight-card" aria-labelledby="weight-review-title">
           <header className="review-section-heading">
             <div>
-              <span className="review-label"><WeightScaleIcon aria-hidden="true"/>Body Mass Tracking</span>
-              <h2 id="weight-review-title">Your weight over time</h2>
+              <h2 id="weight-review-title">Weight trend</h2>
             </div>
-            <button type="button" className="review-button secondary" onClick={()=>setDialog('weight')}><Plus aria-hidden="true"/>Add weight</button>
+            <button type="button" className="review-button" onClick={()=>setDialog('weight')}><Plus aria-hidden="true"/>Add weight</button>
           </header>
-          <div className="review-weight-current"><strong>{fmt(data.body.current_weight_kg)}<span> kg</span></strong><p>{data.weights.length?'Latest recorded body mass':'Profile baseline · No timeline points logged'}</p></div>
+          <div className="review-weight-current"><strong>{fmt(data.body.current_weight_kg)}<span> kg</span></strong><p>{data.weights.length?'Latest weight':'Weight from your profile'}</p></div>
           <WeightChart data={data}/>
-          <div className="review-weight-bottom"><div><span>Selected goal</span><strong>{data.body.goal_type==='maintain'?'Maintain weight':`${data.body.goal_type==='reduce'?'Reduce':'Gain'}${data.body.goal_weight_kg?` to ${fmt(data.body.goal_weight_kg)} kg`:''}`}</strong></div><button type="button" className="review-text-link" onClick={()=>setDialog('profile')}>Edit plan<ArrowUpRight aria-hidden="true"/></button></div>
+          <div className="review-weight-bottom"><div><span>Your goal</span><strong>{data.body.goal_type==='maintain'?'Maintain weight':`${data.body.goal_type==='reduce'?'Lose weight':'Gain weight'}${data.body.goal_weight_kg?` to ${fmt(data.body.goal_weight_kg)} kg`:''}`}</strong></div></div>
         </section>
         <section className="review-energy-card" aria-labelledby="energy-review-title">
           <header className="review-section-heading">
             <div>
-              <span className="review-label"><Flame aria-hidden="true"/>Metabolic Energy</span>
-              <h2 id="energy-review-title">Estimated maintenance</h2>
+              <h2 id="energy-review-title">Maintenance energy</h2>
             </div>
-            {data.body.maintenance_kcal!==null&&<button type="button" className="review-icon-button" aria-label="Edit energy profile" onClick={()=>setDialog('profile')}><SlidersHorizontal aria-hidden="true"/></button>}
+            {data.body.maintenance_kcal!==null
+              ?<button type="button" className="review-icon-button" aria-label="Edit energy profile" onClick={()=>setDialog('profile')}><SlidersHorizontal aria-hidden="true"/></button>
+              :<button type="button" className="review-button secondary" onClick={()=>setDialog('profile')}>Review profile</button>}
           </header>
-          {data.body.maintenance_kcal!==null?<><strong className="review-energy-number">{fmt(data.body.maintenance_kcal,0)}<span> kcal / day</span></strong><p>Estimated daily baseline caloric expenditure for weight stabilization.</p><span className="review-energy-category">{data.body.energy_activity?activities[data.body.energy_activity]:''} lifestyle</span></>:
-            <div className="review-energy-unavailable"><Info aria-hidden="true"/><strong>{data.body.energy_status==='review_required'?'Clinical review required':data.body.energy_status==='age_restricted'?'Adult estimates unavailable':'Profile calibration required'}</strong><p>{data.body.reasons[0]??'Complete your profile parameters to calculate metabolic maintenance.'}</p><button type="button" className="review-button" onClick={()=>setDialog('profile')}>Review profile<ArrowUpRight aria-hidden="true"/></button></div>}
+          {data.body.maintenance_kcal!==null?<><strong className="review-energy-number">{fmt(data.body.maintenance_kcal,0)}<span> kcal/day</span></strong><p>Estimated energy to maintain your current weight{data.body.energy_activity?` at your selected activity level (${activities[data.body.energy_activity].toLowerCase()})`:''}.</p></>:
+            <div className="review-energy-unavailable"><strong>{data.body.energy_status==='review_required'?'Individual review needed':data.body.energy_status==='age_restricted'?'Adult estimates unavailable':'Complete your profile'}</strong><p>{data.body.reasons[0]??'Add your profile details to see an estimate.'}</p></div>}
+          {data.body.bmi!==null&&<details className="review-details">
+            <summary>BMI and weight reference</summary>
+            <dl className="wellness-body-reference">
+              <div><dt>BMI</dt><dd>{fmt(data.body.bmi)}{data.body.bmi_category&&<span>{data.body.bmi_category}</span>}</dd></div>
+              {data.body.reference_kg&&<div><dt>Adult reference range</dt><dd>{fmt(data.body.reference_kg[0])}–{fmt(data.body.reference_kg[1])} kg</dd></div>}
+            </dl>
+          </details>}
+        </section>
+        <section className="health-review-panel wellness-week" aria-labelledby="wellness-week-title">
+          <header className="review-section-heading"><div><h2 id="wellness-week-title">Weekly movement</h2><p>{weekDate.formatRange(new Date(data.activity.period.start),new Date(data.activity.period.end))}</p></div>
+            {data.activity.connected&&<Link className="review-text-link" to="/activity">View daily activity<ArrowUpRight aria-hidden="true"/></Link>}
+          </header>
+          <ActivityReview data={data}/>
         </section>
       </div>
-      <section className="review-bmi-row" aria-label="BMI and reference weight">
-        <div className="review-bmi-tile">
-          <span>Body Mass Index</span>
-          <strong>{fmt(data.body.bmi)}</strong>
-          {data.body.bmi_category&&<span className="review-badge">{data.body.bmi_category}</span>}
-        </div>
-        <div className="review-bmi-tile">
-          <span>Healthy Reference</span>
-          <strong>{data.body.reference_kg?`${fmt(data.body.reference_kg[0])}–${fmt(data.body.reference_kg[1])}`:'—'}<small> kg</small></strong>
-          <span className="review-subtext">{profile?.height_cm?`Calibrated for ${profile.height_cm} cm`:'Standard reference (18.5–24.9)'}</span>
-        </div>
-        <div className="review-bmi-tile">
-          <span>Target Trajectory</span>
-          <strong>{data.body.goal_type==='maintain'?'Maintain Weight':`${data.body.goal_type==='reduce'?'Reduction':'Gain'}${data.body.goal_weight_kg?` (${fmt(data.body.goal_weight_kg)} kg)`:''}`}</strong>
-          <span className="review-subtext">Active clinical objective</span>
-        </div>
-      </section>
-      <section className="health-review-panel" aria-labelledby="wellness-week-title"><header className="review-section-heading"><div><h2 id="wellness-week-title">Your week in movement</h2><p>{data.activity.period.start} to {data.activity.period.end} · 7-day cycle</p></div></header><ActivityReview data={data}/></section>
     </>}
     {dialog==='profile'&&<EnergyProfileForm profile={profile} onClose={()=>setDialog(null)} onSaved={saved}/>}
     {dialog==='weight'&&<WeightForm initial={profile?.weight_kg??null} onClose={()=>setDialog(null)} onSaved={saved}/>}
@@ -73,7 +70,7 @@ function WeightChart({data}:{data:HealthReview}){
   return <>
     {points.length>1?<><div className="review-weight-change"><Trend aria-hidden="true"/>{fmt(Math.abs(change!),1)} kg {(change??0)<0?'decrease':change===0?'stable':'increase'} across {points.length} entries</div>
       <div className="review-weight-chart" role="img" aria-label="Your recorded weight updates. Exact values are in weight records."><ResponsiveContainer width="100%" height="100%"><LineChart data={points} margin={{left:0,right:12,top:14,bottom:0}}><XAxis dataKey="observed_at" tickFormatter={value=>new Date(value).toLocaleDateString(undefined,{timeZone:data.timezone,day:'numeric',month:'short'})} minTickGap={42} axisLine={false} tickLine={false} tick={{fontSize:11,fill:'#646e70'}}/><YAxis domain={['dataMin - 1','dataMax + 1']} width={36} tick={{fontSize:11,fill:'#646e70'}} axisLine={false} tickLine={false}/><Tooltip labelFormatter={value=>new Date(String(value)).toLocaleString(undefined,{timeZone:data.timezone})}/>{data.body.goal_weight_kg&&<ReferenceLine y={data.body.goal_weight_kg} stroke="#82779f" strokeDasharray="4 4"/>}<Line type="linear" dataKey="weight_kg" name="Weight (kg)" stroke="#2563eb" strokeWidth={2.5} dot={{r:3,fill:'#2563eb'}} isAnimationActive={false}/></LineChart></ResponsiveContainer></div></>:
-      <div className="review-weight-chart-empty"><WeightScaleIcon aria-hidden="true"/><p>{points.length?'Single observation logged. Multi-point trajectory populates with 2+ updates.':'No historical logs recorded. Add weight entries to track trajectory.'}</p></div>}
+      <div className="review-weight-chart-empty"><WeightScaleIcon aria-hidden="true"/><p>{points.length?'Add another weight to see a trend.':'Add your first weight to start tracking.'}</p></div>}
     {points.length>0&&<details className="review-details"><summary>Weight records ({points.length})</summary><div className="review-table-scroll" tabIndex={0} role="region" aria-label="Weight records"><table><thead><tr><th scope="col">Recorded</th><th scope="col">Weight</th><th scope="col">Source</th></tr></thead><tbody>{data.weights.map(point=><tr key={point.id}><th scope="row"><time dateTime={point.observed_at}>{new Date(point.observed_at).toLocaleString(undefined,{timeZone:data.timezone})}</time></th><td>{fmt(point.weight_kg)} kg</td><td>{point.source==='profile'?'Profile update':'Manual entry'}</td></tr>)}</tbody></table></div></details>}
   </>;
 }

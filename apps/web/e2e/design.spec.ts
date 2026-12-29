@@ -10,7 +10,7 @@ const destinations = [
 let auth:{token:string;user:{id:number;email:string}};
 
 test.beforeAll(async({request})=>{
-  const signup=await request.post('/api/v1/auth/register',{data:{email:`layout-${Date.now()}@example.test`,password:'browser-test-password'}});
+  const signup=await request.post('/api/v1/auth/register',{data:{email:`layout-${crypto.randomUUID()}@example.test`,password:'browser-test-password'}});
   expect(signup.status()).toBe(201);auth=await signup.json();
   const headers={Authorization:`Bearer ${auth.token}`};
   expect((await request.post('/api/v1/profile',{headers,data:{full_name:'Layout Test',height_cm:175,weight_kg:72,dob:'1990-01-01'}})).ok()).toBe(true);
@@ -39,14 +39,35 @@ for (const width of [320,390,768,1440]) test(`all pages share a usable layout an
       const drawer=page.getByRole('dialog',{name:'Main navigation',exact:true});
       await expect(drawer).toBeVisible();
       await page.keyboard.press('Tab');expect(await drawer.evaluate(element=>element.contains(document.activeElement))).toBe(true);
+      const account=drawer.locator('.sidebar-account:not([open]) summary');
+      if(['Profile','Settings'].includes(linkName)&&await account.count())await account.click();
       await drawer.getByRole('link',{name:linkName,exact:true}).click();
       await expect(drawer).toHaveCount(0);
     } else {
+      const account=page.locator('.desktop-navigation .sidebar-account:not([open]) summary');
+      if(['Profile','Settings'].includes(linkName)&&await account.count())await account.click();
       await page.locator('.desktop-navigation').getByRole('link',{name:linkName,exact:true}).click();
       await expect(page.locator('.desktop-navigation [aria-current=page]')).toHaveCount(1);
     }
     await expect(page.locator('main h1')).toHaveText(heading);
     await expect(page.locator('main h1')).toHaveCount(1);
+    await expect(page.getByLabel('Current date',{exact:true})).toHaveCount(0);
+    await expect(page.getByLabel('Hardware telemetry status',{exact:true})).toHaveCount(0);
+    const actions=page.locator('.workspace-page-actions');
+    await expect(actions).toHaveCount(1);
+    await expect(actions.getByRole('link',{name:'SOS Emergency'})).toBeVisible();
+    await expect(actions.getByRole('button',{name:/^Notifications,/})).toBeVisible();
+    await expect(actions.locator('a[href="/profile"]')).toHaveCount(0);
+    if(linkName==='Dashboard')await expect(page.getByRole('region',{name:'Device & alerts'})).toBeVisible();
+    if(linkName==='Settings')await expect(page.getByRole('heading',{name:'Connection status'})).toBeVisible();
+    if(linkName==='Trends') {
+      await expect(page.getByRole('img',{name:'Heart rate (bpm)',exact:true})).toBeVisible();
+      const oxygen=page.getByRole('button',{name:'Blood oxygen',exact:true});
+      await oxygen.click();
+      await expect(oxygen).toHaveAttribute('aria-pressed','true');
+      await expect(page.getByRole('img',{name:'Blood oxygen (%)',exact:true})).toBeVisible();
+    }
+    if(linkName==='Emergency')await expect(page.getByRole('link',{name:'Configure SOS',exact:true})).toHaveAttribute('href','/settings#sos-settings');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     const controls=await page.locator('button,a[href],input:not([type=file]),select,textarea,[tabindex="0"]').evaluateAll(elements=>elements.map(element=>{
       const r=element.getBoundingClientRect();return {name:element.getAttribute('aria-label')||element.textContent?.trim(),width:r.width,height:r.height,left:r.left,right:r.right};
@@ -61,6 +82,29 @@ for (const width of [320,390,768,1440]) test(`all pages share a usable layout an
   }
   expect(errors).toEqual([]);
   await info.attach('control-measurements',{body:JSON.stringify(measurements,null,2),contentType:'application/json'});
+});
+
+test('account and emergency controls stay in view on short screens',async({page})=>{
+  await page.route('**/api/v1/auth/refresh',route=>route.fulfill({json:auth}),{times:1});
+  await page.setViewportSize({width:1366,height:560});
+  await page.goto('/trends');
+  const desktop=page.locator('.desktop-navigation');
+  await expect(desktop.getByRole('link',{name:'Trends',exact:true})).toHaveAttribute('aria-current','page');
+  const account=page.getByRole('navigation',{name:'Account and emergency'});
+  await expect(account.getByRole('link',{name:'Profile',exact:true})).toHaveCount(0);
+  await expect(account.getByRole('link',{name:'Emergency',exact:true})).toBeInViewport({ratio:1});
+  await account.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(account.getByRole('link',{name:'Profile',exact:true})).toBeInViewport({ratio:1});
+  await expect(account.getByRole('link',{name:'Settings',exact:true})).toBeInViewport({ratio:1});
+  await expect(account.getByRole('link',{name:'Emergency',exact:true})).toBeInViewport({ratio:1});
+  await page.setViewportSize({width:320,height:560});
+  await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+  await account.locator('summary').click();
+  await expect(account.getByRole('button',{name:'Sign out',exact:true})).toBeInViewport({ratio:1});
+  await account.getByRole('link',{name:'Settings',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'Main navigation'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible();
 });
 
 test('notifications fit short windows and restore keyboard focus on Escape',async({page})=>{
@@ -82,7 +126,7 @@ test('notifications fit short windows and restore keyboard focus on Escape',asyn
     expect(box.x+box.width).toBeLessThanOrEqual(width);expect(box.y+box.height).toBeLessThanOrEqual(height);
     if(width===844) {
       const audit=await new AxeBuilder({page}).include('.app-toolbar').analyze();
-      expect(audit.violations.filter(item=>['serious','critical'].includes(item.impact||'')).map(item=>item.id)).toEqual([]);
+      expect(audit.violations.filter(item=>['serious','critical'].includes(item.impact||'')).map(item=>({id:item.id,nodes:item.nodes.map(node=>node.html)}))).toEqual([]);
     }
     await panel.getByRole('button',{name:'Acknowledge',exact:true}).first().focus();
     await page.keyboard.press('Escape');await expect(panel).toHaveCount(0);await expect(bell).toBeFocused();

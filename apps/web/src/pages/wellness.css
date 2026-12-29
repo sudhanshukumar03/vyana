@@ -1,0 +1,71 @@
+.wellness-review-page {
+  --wellness-line: #dce5ef;
+  --wellness-subtle: #f3f6fb;
+  gap: clamp(14px, 2vw, 24px);
+}
+
+.wellness-review-page :is(.review-weight-card, .review-energy-card, .health-review-panel, .wellness-score) {
+  padding: clamp(16px, 2.4vw, 28px);
+  border: 1px solid var(--wellness-line);
+  border-radius: 16px;
+  background: white;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.wellness-review-page .review-weight-card { border-top: 3px solid var(--color-brand); }
+.wellness-review-page .review-body-grid {
+  grid-template-columns: minmax(0,1fr);
+  grid-template-areas: "weight" "energy" "movement";
+  gap: clamp(14px, 2vw, 24px);
+  align-items: start;
+}
+.wellness-review-page .review-weight-card { grid-area: weight; }
+.wellness-review-page .review-energy-card { grid-area: energy; }
+.wellness-week { grid-area: movement; }
+.wellness-review-page .review-section-heading { align-items: center; gap: 8px; }
+.wellness-review-page .review-section-heading h2,
+.wellness-score h2 { font: 750 clamp(17px, 2.2vw, 20px)/1.25 var(--font-display); letter-spacing: -.025em; }
+.wellness-review-page .review-section-heading .review-button { padding-inline: 12px; }
+.wellness-review-page .review-weight-change { color: var(--color-muted); }
+.wellness-review-page .review-week-metrics { margin-top: 16px; }
+.wellness-review-page .review-weight-bottom,
+.wellness-review-page .review-details { border-color: var(--wellness-line); }
+.wellness-week .review-comparison { background: var(--wellness-subtle); }
+.wellness-week .review-comparison h3 { color: var(--color-muted); }
+
+.wellness-score-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 20px;
+}
+.wellness-score-summary p { margin-top: 6px; color: var(--color-muted); font-size: 14px; line-height: 1.55; }
+.wellness-score-value { font: 750 28px/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.wellness-score-value span { color: var(--color-muted); font: 500 14px var(--font-sans); }
+
+.wellness-body-reference, .wellness-score-inputs {
+  display: grid;
+  gap: 12px;
+  margin-block: 8px 12px;
+}
+.wellness-body-reference div, .wellness-score-inputs div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--wellness-line);
+}
+.wellness-body-reference dt, .wellness-score-inputs dt { color: var(--color-muted); }
+.wellness-body-reference dd, .wellness-score-inputs dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+.wellness-body-reference dd span, .wellness-score-inputs dd span { margin-left: 8px; color: var(--color-muted); font-weight: 450; }
+
+@media (min-width: 1120px) {
+  .wellness-review-page .review-body-grid {
+    grid-template-columns: minmax(0,1.2fr) minmax(0,1fr);
+    grid-template-areas: "weight energy" "weight movement";
+    grid-template-rows: auto 1fr;
+  }
+}

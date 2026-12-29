@@ -40,12 +40,14 @@ test('review presents sourced activity context with usable responsive layouts an
   await session(page);const review=fixture();
   await page.route('**/api/v1/health/review',route=>route.fulfill({json:review}));
   await page.goto('/wellness');await expect(page.locator('.review-comparison')).toContainText('20% more recorded steps');
+  await expect(page.getByText('Running',{exact:true})).toBeHidden();
+  await page.getByText('Movement details',{exact:true}).click();
   await expect(page.getByText('Running',{exact:true})).toBeVisible();
   await expect(page.locator('.review-sensor-context')).toContainText('88');
   for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:1000});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-    await page.locator('.wellness-review-heading').scrollIntoViewIfNeeded();
+    await page.getByRole('heading',{name:'Wellness',exact:true}).scrollIntoViewIfNeeded();
     await page.screenshot({path:info.outputPath(`wellness-${width}.png`)});
     if(width>=1000)await page.locator('.review-body-grid').screenshot({path:info.outputPath(`weight-energy-${width}.png`)});
     else{await page.locator('.review-weight-card').screenshot({path:info.outputPath(`weight-${width}.png`)});await page.locator('.review-energy-card').screenshot({path:info.outputPath(`energy-${width}.png`)});}
@@ -60,4 +62,30 @@ test('review presents sourced activity context with usable responsive layouts an
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await expect(page.locator('.review-comparison')).toContainText('A fresh import is needed');
   await expect(page.locator('.review-comparison')).not.toContainText('20%');
+});
+
+test('the score shows the server calculation and explains an unclassified rhythm',async({page})=>{
+  await session(page);
+  const headers={Authorization:`Bearer ${auth.token}`};
+  const device=await(await page.request.post('/api/v1/devices',{headers,data:{name:'Wellness score fixture'}})).json();
+  expect((await page.request.post(`/api/v1/devices/${device.id}/activate`,{headers})).ok()).toBe(true);
+  const session_id=crypto.randomUUID();
+  const send=async(sequence:number,ecg_status:string,heart_rate:number,ageMs:number)=>{
+    const response=await page.request.post('/api/v1/ingest/vitals',{headers:{'X-Device-Key':device.credential},data:{
+      session_id,sequence,observed_at:new Date(Date.now()-ageMs).toISOString(),source:'Fixture',
+      heart_rate,spo2:98,temperature:36.6,ecg_status,
+    }});
+    expect(response.ok()).toBe(true);
+  };
+  await send(1,'Normal',110,60000);
+  await send(2,'Normal',82,0);
+  await page.goto('/wellness');
+  const score=page.getByRole('region',{name:'Prototype sensor score',exact:true});
+  await expect(score).toContainText('90 / 100');
+  await score.getByText('How this score was calculated',{exact:true}).click();
+  await expect(score).toContainText('96 bpm');
+  await expect(score).toContainText('−10 points');
+  await send(3,'Unknown',82,0);
+  await expect(score).toContainText('The ECG rhythm is unclassified');
+  await expect(score).not.toContainText('/ 100');
 });

@@ -16,6 +16,14 @@ async function fixture(page:Page) {
 test('manual SOS records without pretending to notify contacts when sharing is off',async({page})=>{
   const {headers}=await fixture(page);await page.setViewportSize({width:320,height:900});await page.goto('/emergency');
   const panel=page.getByRole('region',{name:'Emergency SOS',exact:true});
+  const guidance=page.getByText('For a life-threatening emergency, call your local emergency number.',{exact:true});
+  await expect(guidance).toBeVisible();
+  await page.getByRole('tab',{name:'Nearby Hospitals',exact:true}).click();
+  await expect(guidance).toHaveCount(0);
+  await page.getByRole('link',{name:'SOS Emergency',exact:true}).click();
+  await expect(panel).toBeFocused();
+  await expect(panel.getByRole('heading',{name:'SOS recorded',exact:true})).toHaveCount(0);
+  await expect(guidance).toBeVisible();
   await expect(panel).toContainText('Contact notifications are off');
   await panel.getByRole('button',{name:'Trigger Emergency SOS',exact:true}).click();
   await expect(panel).toContainText('Notification setup is incomplete');
@@ -75,17 +83,26 @@ test('settings refresh delivery status without overwriting unsaved preferences',
   await expect(attach).not.toBeChecked();
 });
 test('saved SOS preferences, reports and recipient consent work on mobile and desktop',async({page},info)=>{
-  await fixture(page);await page.goto('/settings');
+  await fixture(page);await page.goto('/settings#sos-settings');
   const section=page.getByRole('region',{name:'SOS and report sharing'});
-  await expect(section).toBeVisible();
+  await expect(section).toBeFocused();
+  const duration=section.getByLabel('Abnormal reading duration (seconds)',{exact:true});
+  const reportHour=section.getByLabel(/Daily report hour/);
+  await expect(duration).toHaveCount(0);
+  await expect(reportHour).toHaveCount(0);
+  await expect(section.getByRole('button',{name:'Email report now',exact:true})).toBeDisabled();
   await section.getByRole('checkbox',{name:'Emergency alerts for Family Fixture',exact:true}).check();
   await section.getByRole('checkbox',{name:'Reports for Doctor Fixture',exact:true}).check();
   await section.getByRole('checkbox',{name:/Enable automatic SOS/}).check();
+  await duration.fill('45');
   await section.getByRole('checkbox',{name:/Email a daily monitoring report/}).check();
-  await section.getByRole('checkbox',{name:/Share my monitoring reports/}).check();
+  await reportHour.selectOption('18');
+  await section.getByRole('checkbox',{name:'Allow SOS alerts and report sharing',exact:true}).check();
   await section.getByRole('button',{name:'Save SOS preferences',exact:true}).click();
   await expect(section.getByRole('status')).toHaveText('SOS preferences saved.');
   await page.reload();await expect(section.getByRole('checkbox',{name:/Enable automatic SOS/})).toBeChecked();
+  await expect(duration).toHaveValue('45');
+  await expect(reportHour).toHaveValue('18');
   await expect(section.getByRole('checkbox',{name:'Reports for Doctor Fixture',exact:true})).toBeChecked();
   await section.getByRole('button',{name:'Email report now',exact:true}).click();
   await expect(section.getByRole('status')).toContainText('Report queued');

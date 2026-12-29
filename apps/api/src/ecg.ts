@@ -46,7 +46,7 @@ export function ecgStorage(pool:Pool) {
       const result=await pool.query(`WITH active AS (SELECT id FROM devices WHERE user_id=$1 AND active AND revoked_at IS NULL)
         SELECT active.id AS selected, b.* FROM active LEFT JOIN LATERAL
         (SELECT id,device_id,session_id,sequence::float8,observed_at,source,samples FROM ecg_batches
-          WHERE user_id=$1 AND device_id=active.id AND source='ESP32_MAX30102_DS18B20_AD8232' AND observed_at>=NOW()-INTERVAL '10 minutes'
+          WHERE user_id=$1 AND device_id=active.id AND source IN ('ESP32_MAX30102_DS18B20_AD8232', 'BackOffice_Simulator') AND observed_at>=NOW()-INTERVAL '10 minutes'
           AND ($2::int IS NULL OR id>$2) AND ($3::uuid IS NULL OR active.id=$3)
           ORDER BY CASE WHEN $2::int IS NULL THEN -id ELSE id END LIMIT 24) b ON TRUE`,[owner,after??null,device??null]);
       const selected=result.rows[0]?.selected??null;

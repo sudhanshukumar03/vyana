@@ -6,7 +6,6 @@ import {
   ArrowUpRight,
   UploadCloud,
   CheckCircle2,
-  FileCheck,
   Eye,
   Trash2,
   Copy,
@@ -155,18 +154,14 @@ function OwnedReports({owner}:{owner:number}) {
 
   return (
     <div className="page-stack page-narrow">
-      <PageHeader
-        title="Health Reports"
-        description="Keep your documents and review their explanations."
-        icon={FileText}
-      />
+      <PageHeader title="Health Reports" />
 
       {/* Upload Dropzone */}
       <section className="surface" aria-labelledby="upload-heading">
-        <div className="flex items-center justify-between mb-4">
-          <h2 id="upload-heading" className="surface-title">Upload Clinical Report</h2>
-          <span className="text-xs text-muted font-medium bg-surface-soft px-2.5 py-1 rounded-lg border border-line">
-            PDF · PNG · JPEG (Max 10 MB)
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 id="upload-heading" className="surface-title">Upload report</h2>
+          <span className="text-xs text-muted">
+            PDF, PNG or JPEG up to 10 MiB
           </span>
         </div>
 
@@ -183,7 +178,7 @@ function OwnedReports({owner}:{owner:number}) {
           aria-disabled={uploading||loading}
           onKeyDown={event=>{if((event.key==='Enter'||event.key===' ')&&!uploading&&!loading){event.preventDefault();fileInputRef.current?.click();}}}
           onClick={() => !uploading&&!loading && fileInputRef.current?.click()}
-          className={`flex flex-col items-center justify-center p-8 border-2 border-dashed rounded-2xl cursor-pointer transition-all ${
+          className={`flex flex-wrap items-center justify-center gap-2 px-4 py-6 border border-dashed rounded-xl cursor-pointer transition-all ${
             dragActive ? 'border-brand bg-surface-soft shadow-xs' : 'border-line hover:border-brand/60 bg-canvas/60'
           } ${uploading ? 'opacity-60 cursor-wait' : ''}`}
         >
@@ -195,13 +190,12 @@ function OwnedReports({owner}:{owner:number}) {
             disabled={uploading||loading}
             onChange={e => {void handleFiles(e.target.files);e.target.value='';}}
           />
-          <div className="w-12 h-12 rounded-xl bg-surface-soft text-brand flex items-center justify-center mb-3">
-            {uploading ? <Loader2 className="w-6 h-6 animate-spin" /> : <UploadCloud className="w-6 h-6" />}
-          </div>
-          <p className="font-semibold text-ink text-sm mb-1">
-            {uploading ? 'Analyzing clinical document…' : 'Drop report here, or click to browse'}
-          </p>
-          <p className="text-xs text-muted">Supports lab panels, clinical summaries, and diagnostic charts</p>
+          {uploading
+            ? <Loader2 aria-hidden="true" className="w-5 h-5 animate-spin text-brand" />
+            : <UploadCloud aria-hidden="true" className="w-5 h-5 text-brand" />}
+          <span className="font-semibold text-ink text-sm">
+            {uploading ? 'Processing report…' : 'Choose a file or drop it here'}
+          </span>
         </div>
 
         {uploadError && (
@@ -212,37 +206,21 @@ function OwnedReports({owner}:{owner:number}) {
         )}
 
         {uploadMessage && !uploadError && (
-          <div className="mt-4 p-3.5 rounded-xl bg-surface-soft border border-line text-xs text-brand font-medium flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-success" />
-              <span>{uploadMessage}</span>
-            </div>
-            {selectedReport && (
-              <button
-                type="button"
-                onClick={() => setSelectedReport(selectedReport)}
-                className="ui-button secondary text-xs py-1.5 px-3"
-              >
-                <Eye className="w-3.5 h-3.5" /> View Report
-              </button>
-            )}
-          </div>
+          <p role="status" className="mt-4 text-sm text-success flex items-center gap-2">
+            <CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0" />
+            {uploadMessage}
+          </p>
         )}
       </section>
 
       {/* Reports List */}
       <section className="surface" aria-labelledby="reports-list-heading">
-        <div className="flex items-center justify-between mb-4">
-          <h2 id="reports-list-heading" className="surface-title">Clinical Documents</h2>
-          <span className="text-xs text-muted font-medium shrink-0 bg-surface-soft px-2.5 py-1 rounded-lg border border-line">
-            {reports.length} Document{reports.length !== 1 ? 's' : ''}
-          </span>
-        </div>
+        <h2 id="reports-list-heading" className="surface-title mb-4">Saved reports</h2>
 
         <div className="space-y-3">
           {!reports.length && (
             <p role="status" className="text-sm text-muted py-4 text-center">
-              {loading ? 'Loading documents…' : 'No clinical reports archived yet.'}
+              {loading ? 'Loading documents…' : 'No saved reports. Upload your first document above.'}
             </p>
           )}
           {reports.map(rep => (
@@ -252,17 +230,14 @@ function OwnedReports({owner}:{owner:number}) {
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3 min-w-0">
-                  <div className="p-2.5 rounded-xl bg-surface-soft text-brand group-hover:bg-brand group-hover:text-white transition-colors shrink-0 mt-0.5">
-                    <FileCheck className="w-5 h-5" />
-                  </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-semibold text-sm text-ink group-hover:text-brand transition-colors truncate">
+                      <h3 className="font-semibold text-sm text-ink group-hover:text-brand transition-colors break-all">
                         {rep.filename}
                       </h3>
                       <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-surface-soft text-muted inline-flex items-center gap-1">
                         <AiRobotIcon className="w-3 h-3 rounded-xs" />
-                        {rep.status === 'reviewed' ? 'Reviewed' : 'Pending Review'}
+                        {rep.status === 'reviewed' ? 'Reviewed' : 'Not reviewed'}
                       </span>
                     </div>
                     <p className="text-xs text-muted mt-0.5">
@@ -278,7 +253,7 @@ function OwnedReports({owner}:{owner:number}) {
                 </div>
 
                 {/* Card Actions */}
-                <div className="flex items-center gap-2 shrink-0 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   {rep.status !== 'reviewed' && (
                     <button
                       type="button"
@@ -347,7 +322,7 @@ function OwnedReports({owner}:{owner:number}) {
                     </h2>
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface-soft text-muted border border-line inline-flex items-center gap-1.5">
                       <AiRobotIcon className="w-3.5 h-3.5 rounded-xs" />
-                      {selectedReport.status==='reviewed'?'Reviewed':'Pending Review'}
+                      {selectedReport.status==='reviewed'?'Reviewed':'Not reviewed'}
                     </span>
                   </div>
                   <p className="text-xs text-muted mt-1">

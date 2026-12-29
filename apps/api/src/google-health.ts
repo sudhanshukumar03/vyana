@@ -138,8 +138,14 @@ export function googleHealthIntegration(pool:Pool,settings:{googleHealth?:Google
       let tokens=openGoogleSecret<Tokens>(settings.internalSecret,user,connection.encrypted_tokens);
       if(new Date(connection.access_expires_at).getTime()<Date.now()+60000) {
         if(!tokens.refresh_token)throw Error('reconnect_required');
-        const refreshed=tokenSchema.parse((await axios.post('https://oauth2.googleapis.com/token',new URLSearchParams({client_id:c.clientId,
-          client_secret:c.clientSecret,refresh_token:tokens.refresh_token,grant_type:'refresh_token'}),{...requestOptions,signal:controller.signal})).data);
+        const refresh=await axios.post('https://oauth2.googleapis.com/token',new URLSearchParams({client_id:c.clientId,
+          client_secret:c.clientSecret,refresh_token:tokens.refresh_token,grant_type:'refresh_token'}),{...requestOptions,signal:controller.signal})
+          .catch((error:unknown)=>{
+            if(axios.isAxiosError(error)&&error.response?.status===400&&error.response.data?.error==='invalid_grant')
+              throw Error('reconnect_required');
+            throw error;
+          });
+        const refreshed=tokenSchema.parse(refresh.data);
         tokens={...refreshed,refresh_token:refreshed.refresh_token||tokens.refresh_token};
         await pool.query('UPDATE google_health_connections SET encrypted_tokens=$1,access_expires_at=$2 WHERE user_id=$3 AND generation=$4',
           [sealGoogleSecret(settings.internalSecret,user,tokens),new Date(Date.now()+tokens.expires_in*1000),user,connection.generation]);

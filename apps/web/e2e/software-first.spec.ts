@@ -43,10 +43,9 @@ test('failed chat does not invent a Gemini answer or report-specific findings',a
   await expect(page.getByText('Gemini Clinical AI',{exact:true})).toHaveCount(0);
   await expect(page.getByText(/LDL Elevation|soluble fiber|Suggested follow-ups/)).toHaveCount(0);
 });
-test('settings export labels its limited scope and keeps simulated display opt-in explicit',async({page},info)=>{
+test('settings export labels its limited scope',async({page},info)=>{
   await session(page);await page.goto('/settings');
-  await expect(page.getByRole('heading',{name:'Reading display',exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Enable simulated demo',exact:true})).toHaveAttribute('aria-pressed','false');
+  await expect(page.getByRole('heading',{name:'Data export',exact:true})).toBeVisible();
   const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export loaded snapshot',exact:true}).click();
   const result=await download;expect(result.suggestedFilename()).toContain('loaded-snapshot');
   const path=info.outputPath('loaded-snapshot.json');await result.saveAs(path);
@@ -115,6 +114,7 @@ test('partial sensor records reach History and Trends without complete vital dat
   await expect(table.getByRole('cell',{name:'25',exact:true})).toBeVisible();
   await page.getByRole('link',{name:'Trends',exact:true}).click();
   await expect(page.getByRole('img',{name:'Probe temperature (°C)',exact:true})).toBeVisible();
+  await expect(page.getByRole('region',{name:'Individual sensor history table'})).toHaveCount(0);
   await page.getByLabel('Sensor channel',{exact:true}).selectOption('heart_rate');
   await expect(page.getByText('No recorded values for this channel.',{exact:true})).toBeVisible();
 });
@@ -145,6 +145,10 @@ test('raw ECG batches update without reload, export exact samples and clear on d
   await page.screenshot({path:info.outputPath('recorded-ecg-320.png')});
   await page.request.post('/api/v1/devices',{headers,data:{name:'New empty waveform source'}});
   await page.goto('/vitals');await expect(page.getByRole('region',{name:'ECG sensor input'}).getByRole('img')).toHaveCount(0);
+  await page.goto('/dashboard');
+  await expect(page.getByRole('region',{name:'ECG sensor input'})).toHaveCount(0);
+  await page.getByText('ECG waveform',{exact:true}).click();
+  await expect(page.getByRole('region',{name:'ECG sensor input'})).toBeVisible();
 });
 test('facility lookup clears earlier locations on empty, failed or denied searches and respects care filters',async({page})=>{
   await session(page);
@@ -155,38 +159,64 @@ test('facility lookup clears earlier locations on empty, failed or denied search
   await page.route('**/api/v1/locations/geoapify/places?*',route=>route.fulfill(mode==='failed'?{status:503,json:{error:'Synthetic provider outage'}}:{json:{features:mode==='empty'?[]:[{type:'Feature',geometry:{type:'Point',coordinates:[-0.12,51.50]},properties:{name:'Synthetic Listed Facility',formatted:'Synthetic address',contact:{phone:'+15550103030'},place_id:'fixture',datasource:{raw:{healthcare:'clinic'}}}}]}}));
   await page.route('**/api/v1/locations/geoapify/geocode/search?*',route=>route.fulfill({json:{features:resolved?[{geometry:{coordinates:[-0.12,51.50]},properties:{formatted:'Synthetic resolved city'}}]:[]}}));
   await page.goto('/emergency');
-  await expect(page.getByText('Active Location: Choose a location',{exact:true})).toBeVisible();
+  await page.getByText('Search a common city',{exact:true}).click();
   const london=page.getByRole('button',{name:'London, UK',exact:true});
-  const facility=page.getByRole('heading',{name:'Synthetic Listed Facility',exact:true});
+  const facility=page.getByRole('heading',{name:'Synthetic Listed Facility',exact:true,level:4});
   const map=page.locator('iframe[title^="Interactive map"]');
   await london.click();await expect(facility).toBeVisible();
   await expect(page.getByRole('link',{name:'Call Synthetic Listed Facility',exact:true})).toHaveAttribute('href','tel:+15550103030');
   await expect(page.getByText('ER Hotline:',{exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Clinics',exact:true}).click();await expect(facility).toBeVisible();
-  await page.getByRole('button',{name:'Listed 24-hour facilities',exact:true}).click();
-  await expect(facility).toHaveCount(0);await expect(map).not.toHaveAttribute('src');
-  await page.getByRole('button',{name:'All Facilities (1)',exact:true}).click();await expect(facility).toBeVisible();
-  await page.getByRole('textbox',{name:'Search hospitals worldwide',exact:true}).fill('Synthetic unresolved city');
-  await page.getByRole('button',{name:'Geoapify Search',exact:true}).click();
+  await page.getByRole('button',{name:'Listed 24 hours',exact:true}).click();
+  await expect(facility).toHaveCount(0);await expect(map).toHaveCount(0);
+  await page.getByRole('button',{name:'All facilities',exact:true}).click();await expect(facility).toBeVisible();
+  await page.getByRole('textbox',{name:'City, postcode or address',exact:true}).fill('Synthetic unresolved city');
+  await page.getByRole('button',{name:'Find facilities',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('Location lookup could not be completed');
-  await expect(facility).toHaveCount(0);await expect(map).not.toHaveAttribute('src');
+  await expect(facility).toHaveCount(0);await expect(map).toHaveCount(0);
   resolved=true;
-  await page.getByRole('textbox',{name:'Search hospitals worldwide',exact:true}).fill('Synthetic resolved city');
-  await page.getByRole('button',{name:'Geoapify Search',exact:true}).click();
+  await page.getByRole('textbox',{name:'City, postcode or address',exact:true}).fill('Synthetic resolved city');
+  await page.getByRole('button',{name:'Find facilities',exact:true}).click();
   await expect(facility).toBeVisible();
-  await expect(page.getByText('Active Location: Synthetic resolved city',{exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Results near Synthetic resolved city',exact:true})).toBeVisible();
   await london.click();await expect(facility).toBeVisible();
   mode='empty';await page.getByRole('button',{name:'Tokyo, JP',exact:true}).click();
-  await expect(page.getByText('No medical facilities found matching your criteria in this area.',{exact:true})).toBeVisible();
-  await expect(facility).toHaveCount(0);await expect(map).not.toHaveAttribute('src');
+  await expect(page.getByText('No facilities were listed within 15 km. Try another area.',{exact:true})).toBeVisible();
+  await expect(facility).toHaveCount(0);await expect(map).toHaveCount(0);
   mode='found';await london.click();await expect(facility).toBeVisible();
   mode='failed';await page.getByRole('button',{name:'Tokyo, JP',exact:true}).click();
-  await expect(page.getByRole('alert')).toContainText('Location lookup could not be completed');
-  await expect(facility).toHaveCount(0);await expect(map).not.toHaveAttribute('src');
+  await expect(page.getByRole('alert')).toContainText('Facility search could not be completed');
+  await expect(facility).toHaveCount(0);await expect(map).toHaveCount(0);
   mode='found';await london.click();await expect(facility).toBeVisible();
-  await page.getByRole('button',{name:'Use current location to find nearest hospitals',exact:true}).click();
+  await page.getByRole('button',{name:'Use current location',exact:true}).click();
   await expect(page.getByText('Location permission was denied.',{exact:false})).toBeVisible();
-  await expect(facility).toHaveCount(0);await expect(map).not.toHaveAttribute('src');
+  await expect(facility).toHaveCount(0);await expect(map).toHaveCount(0);
+});
+test('GPS searches the actual coordinates without waiting for the address label',async({page})=>{
+  await session(page);
+  await page.context().grantPermissions(['geolocation']);
+  await page.context().setGeolocation({latitude:28.61,longitude:77.21,accuracy:40});
+  await page.route('https://www.openstreetmap.org/**',route=>route.fulfill({body:''}));
+  let releaseReverse=()=>{};
+  const reversePending=new Promise<void>(resolve=>{releaseReverse=resolve;});
+  await page.route('**/api/v1/locations/geoapify/geocode/reverse?*',async route=>{
+    await reversePending;
+    await route.fulfill({status:503,json:{error:'Synthetic reverse lookup failure'}}).catch(()=>{});
+  });
+  await page.route('**/api/v1/locations/geoapify/places?*',route=>route.fulfill({json:{features:[
+    {type:'Feature',geometry:{type:'Point',coordinates:[77.22,28.62]},properties:{name:'GPS hospital fixture',place_id:'gps-fixture',categories:['healthcare.hospital']}},
+  ]}}));
+  await page.goto('/emergency');
+  const request=page.waitForRequest('**/api/v1/locations/geoapify/places?*');
+  await page.getByRole('button',{name:'Use current location',exact:true}).click();
+  try{
+    const params=new URL((await request).url()).searchParams;
+    expect(params.get('lat')).toBe('28.61');expect(params.get('lon')).toBe('77.21');
+    await expect(page.getByRole('heading',{name:'GPS hospital fixture',exact:true})).toBeVisible({timeout:2500});
+    await expect(page.getByText('Location accuracy about 40 m',{exact:false})).toBeVisible();
+    await expect(page.getByRole('link',{name:'Directions',exact:true})).toHaveAttribute('href',/destination=28.62,77.22/);
+    await expect(page.getByTitle('Interactive map centered on GPS hospital fixture')).toHaveAttribute('src',/openstreetmap.org/);
+  }finally{releaseReverse();}
 });
 test('software pages retain usable layouts at desktop and phone widths',async({page},info)=>{
   const auth=await session(page);await page.route('**/api/v1/auth/refresh',route=>route.fulfill({json:auth}));

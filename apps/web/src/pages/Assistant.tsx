@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Send, Paperclip, Square, Sparkles, AlertCircle, Shield } from 'lucide-react';
+import { Send, Paperclip, Square, AlertCircle, Shield } from 'lucide-react';
 import { apiJson, getSessionEpoch } from '../services/api';
 import type { ChatResponse, ReportResponse } from '../../../../shared/types/health';
 import { conversationHistory, readReport, type AssistantMessage } from '../lib/assistant';
 import { AiRobotIcon } from '../components/AiRobotIcon';
+import { PageHeader } from '../components/PageHeader';
 import { useHealthStore } from '../store/useHealthStore';
 
 const QUICK = [
@@ -215,25 +216,12 @@ function OwnedAssistant({ owner }: { owner: number | undefined }) {
 
   return (
     <div className="page-stack assistant-page max-w-5xl mx-auto w-full flex flex-col flex-1 h-[calc(100dvh-110px)] min-h-[620px]">
-      <h1 className="sr-only">AI Assistant</h1>
+      <PageHeader title="AI Assistant" action={messages.length>0&&(
+        <button type="button" onClick={()=>setMessages([])} className="ui-button secondary">Clear chat</button>
+      )} />
 
       {/* Unified Executive Assistant Frame */}
       <div className="surface rounded-3xl border border-line bg-surface shadow-xs flex flex-col flex-1 min-h-0 overflow-hidden">
-        {messages.length > 0 && (
-          <div className="flex items-center justify-between px-4 sm:px-6 py-2.5 border-b border-line bg-surface-soft/60 shrink-0">
-            <div className="flex items-center gap-2">
-              <AiRobotIcon size={18} className="text-brand" />
-              <span className="text-xs font-semibold text-ink font-display">AI Assistant</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setMessages([])}
-              className="text-xs font-semibold text-muted hover:text-ink px-3 py-1.5 rounded-xl border border-line bg-surface hover:bg-surface-soft transition-colors shadow-2xs"
-            >
-              Clear chat
-            </button>
-          </div>
-        )}
         {/* Scrollable Conversation Output Screen */}
         <div
           role="log"
@@ -247,25 +235,7 @@ function OwnedAssistant({ owner }: { owner: number | undefined }) {
         >
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center py-6 px-4 text-center max-w-lg mx-auto">
-              {/* Robot Avatar Welcome Badge */}
-              <div className="relative inline-flex items-center justify-center mb-3">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#2E62DE]/15 via-[#2E62DE]/5 to-transparent border border-brand/20 flex items-center justify-center text-brand shadow-md">
-                  <AiRobotIcon size={38} className="text-brand" />
-                </div>
-                <span className="absolute -bottom-1 -right-1 flex h-4 w-4">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-white" />
-                </span>
-              </div>
-
-              <h2 className="text-xl font-bold text-ink tracking-tight mb-1 font-display">
-                How can I assist your health today?
-              </h2>
-              <p className="text-xs text-muted leading-relaxed mb-5 max-w-md">
-                I can analyze your continuous ESP32 vitals, review laboratory reports, track trends, and help prepare questions for your physician.
-              </p>
-
-              {/* Quick Prompt Pill Buttons */}
+              <h2 className="surface-title mb-4">Suggested questions</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
                 {QUICK.map((q) => (
                   <button
@@ -275,8 +245,7 @@ function OwnedAssistant({ owner }: { owner: number | undefined }) {
                     disabled={busy}
                     className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-surface-soft/80 hover:bg-brand/10 hover:text-brand border border-line hover:border-brand/30 text-body transition-all shadow-2xs text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand min-h-[44px]"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-brand shrink-0" aria-hidden="true" />
-                    <span className="truncate">{q}</span>
+                    {q}
                   </button>
                 ))}
               </div>
@@ -302,17 +271,10 @@ function OwnedAssistant({ owner }: { owner: number | undefined }) {
                         <AiRobotIcon size={14} className="text-brand" />
                       </span>
                       <span className="font-bold text-ink">
-                        {m.kind === 'error' ? (
-                          'Request Update'
-                        ) : m.metadata?.source === 'gemini' && !m.metadata.offline ? (
-                          <span>
-                            Vyana AI · <span>Gemini</span> Clinical Engine
-                          </span>
-                        ) : m.metadata?.source === 'rules' ? (
-                          'Vyana Clinical Rule Logic'
-                        ) : (
-                          'Offline Guidance'
-                        )}
+                        {m.kind === 'error' ? 'Request update'
+                          : m.metadata?.source === 'gemini' && !m.metadata.offline ? 'Gemini'
+                          : m.metadata?.source === 'rules' ? 'Rules-based guidance'
+                          : 'Offline guidance'}
                       </span>
                     </div>
                   )}

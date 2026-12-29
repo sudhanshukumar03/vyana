@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useHealthStore } from '../store/useHealthStore';
 import {
-  AlertTriangle,
   Phone,
   Mail,
   MessageSquare,
@@ -10,10 +10,7 @@ import {
   Hospital as HospitalIcon,
   Stethoscope,
   Users,
-  PhoneCall,
-  Sliders,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { DoctorDirectory } from '../components/DoctorDirectory';
 import { NearbyHospitals } from '../components/NearbyHospitals';
@@ -28,7 +25,16 @@ export default function Emergency() {
     fetchContacts();
   }, [fetchContacts]);
 
-  const [activeTab, setActiveTab] = useState<EmergencyTab>('all');
+  const { key, hash } = useLocation();
+  const [selection, setSelection] = useState<{ key: string; tab: EmergencyTab }>({ key, tab: 'all' });
+  const activeTab = selection.key === key ? selection.tab : 'all';
+  const setActiveTab = (tab: EmergencyTab) => setSelection({ key, tab });
+  useEffect(() => {
+    if (hash !== '#sos') return;
+    const panel = document.getElementById('sos');
+    panel?.focus({ preventScroll: true });
+    panel?.scrollIntoView({ block: 'start' });
+  }, [key, hash]);
   const [form, setForm] = useState({ name: '', phone: '', email: '', relation: '', isDoctor: false });
   const [adding, setAdding] = useState(false);
   const [addErr, setAddErr] = useState('');
@@ -79,37 +85,7 @@ export default function Emergency() {
 
   return (
     <div className="page-stack w-full !gap-3.5">
-      <PageHeader
-        title="Emergency"
-        description="Immediate SOS broadcast, automated hospital routing, and direct doctor contact channels."
-        icon={AlertTriangle}
-        tone="critical"
-        action={
-          <Link
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-surface hover:bg-surface-soft border border-line text-ink transition-colors shadow-2xs shrink-0"
-            to="/settings#sos-settings"
-          >
-            <Sliders className="w-3.5 h-3.5 text-muted" />
-            <span>SOS Dispatch Settings</span>
-          </Link>
-        }
-      />
-
-      {/* Critical Life-Threatening Alert Header */}
-      <div className="p-3 sm:p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-950 text-xs flex items-start gap-2.5 shadow-2xs">
-        <div className="p-1.5 rounded-lg bg-rose-100 text-rose-700 border border-rose-200 shrink-0 mt-0.5">
-          <PhoneCall className="w-4 h-4 text-rose-700" aria-hidden="true" />
-        </div>
-        <div className="space-y-0.5">
-          <h2 className="text-xs sm:text-sm font-bold text-rose-900">Life-Threatening Medical Emergency Notice</h2>
-          <p className="text-[11px] sm:text-xs text-rose-900 leading-normal font-normal">
-            Vyana records and broadcasts vital telemetry to configured gateways. If experiencing
-            chest pain, severe breathlessness, or acute trauma, dial emergency dispatch immediately:{' '}
-            <strong className="font-bold underline text-rose-950">911</strong> (US/Canada), <strong className="font-bold underline text-rose-950">112</strong> (EU/UK),
-            or <strong className="font-bold underline text-rose-950">108</strong> (India).
-          </p>
-        </div>
-      </div>
+      <PageHeader title="Emergency" />
 
       {/* Emergency Tab Switcher */}
       <div
@@ -201,24 +177,11 @@ export default function Emergency() {
                   Family &amp; Personal Contacts
                 </h2>
               </div>
-              <p className="text-[11px] text-muted">
-                Next of kin, family members, or caregivers to notify immediately during an incident.
-              </p>
             </div>
           </div>
 
           {personalContacts.length === 0 ? (
-            <div className="p-5 text-center border border-line rounded-xl bg-gradient-to-b from-surface-soft/40 to-surface border-dashed flex flex-col items-center justify-center space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-brand/10 text-brand border border-brand/20 flex items-center justify-center shadow-2xs">
-                <Users className="w-5 h-5" />
-              </div>
-              <div className="space-y-0.5 max-w-sm">
-                <p className="text-xs font-bold text-ink">No personal emergency contacts registered</p>
-                <p className="text-[11px] text-muted leading-relaxed">
-                  Add a spouse, parent, or trusted caregiver below. Vyana queues instant notifications and vitals snippets when emergency alerts trigger.
-                </p>
-              </div>
-            </div>
+            <p className="text-sm text-muted">No emergency contacts saved.</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {personalContacts.map((c) => (

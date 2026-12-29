@@ -1,15 +1,11 @@
-import {
-  Bell,
-  AlertTriangle,
-  Calendar,
-} from 'lucide-react';
+import { AlertTriangle, Bell } from 'lucide-react';
 import { useHealthStore } from '../store/useHealthStore';
 import { format } from 'date-fns';
 import { Link } from 'react-router-dom';
 import { useState, useRef, useEffect } from 'react';
 
 export function Header() {
-  const { alerts, updateAlert, profile, user, isSocketConnected, isConnected } = useHealthStore();
+  const { alerts, updateAlert } = useHealthStore();
 
   const activeAlerts = alerts.filter((alert) => alert.status === 'active');
   const unreadCount = activeAlerts.length;
@@ -41,69 +37,12 @@ export function Header() {
     severity === 'critical' ? 'bg-critical' : severity === 'warning' ? 'bg-warn' : 'bg-success';
   const recent = alerts.slice(0, 6);
 
-  const displayName = profile?.full_name?.trim() || (user?.email ? user.email.split('@')[0] : 'Patient');
-  const userInitial = displayName.charAt(0).toUpperCase() || 'P';
-
   return (
-    <header className="app-toolbar" aria-label="Toolbar">
-      {/* Left: Calendar Date Chip */}
-      <div className="toolbar-context">
-        <div
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-line bg-surface text-xs font-medium text-slate-700 shadow-2xs"
-          aria-label="Current date"
-        >
-          <Calendar className="w-3.5 h-3.5 text-brand shrink-0" aria-hidden="true" />
-          <time dateTime={format(new Date(), 'yyyy-MM-dd')}>
-            {format(new Date(), 'EEEE, d MMM yyyy')}
-          </time>
-        </div>
-      </div>
-
-      {/* Center: Live Hardware Telemetry Monitor */}
-      <div className="toolbar-telemetry" aria-label="Hardware telemetry status">
-        {isSocketConnected ? (
-          <div
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold shadow-2xs"
-            title="ESP32 hardware sensor telemetry streaming at 50Hz"
-          >
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-            </span>
-            <span className="font-mono">ESP32 50Hz</span>
-            <span className="text-emerald-600 font-normal">· Live Stream</span>
-          </div>
-        ) : isConnected ? (
-          <div
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-slate-200 bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs"
-            title="Cloud synchronisation active"
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span className="font-mono">Cloud Sync</span>
-            <span className="text-slate-500 font-normal">· Active</span>
-          </div>
-        ) : (
-          <div
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold shadow-2xs"
-            title="Connecting to telemetry services..."
-          >
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-            <span>Connecting...</span>
-          </div>
-        )}
-      </div>
-
-      {/* Right: Actions, Notifications & Patient Identity Pill */}
+    <header className="app-toolbar" aria-label="Quick actions">
       <div className="toolbar-actions">
-        {/* SOS Emergency Quick Trigger */}
         <Link
-          to="/emergency"
+          to="/emergency#sos"
           aria-label="SOS Emergency"
-          onClick={() => {
-            if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-              try { navigator.vibrate(60); } catch { void 0; }
-            }
-          }}
           className="icon-button sos-shortcut"
         >
           <AlertTriangle aria-hidden="true" />
@@ -167,7 +106,7 @@ export function Header() {
                       <p className="text-[11px] text-muted mt-0.5 [overflow-wrap:anywhere] leading-relaxed">
                         {alert.detail}
                       </p>
-                      <p className="text-[10px] text-muted/80 mt-1.5 font-mono">
+                      <p className="text-[10px] text-muted mt-1.5 font-mono">
                         {alert.timestamp ? format(new Date(alert.timestamp), 'MMM d, HH:mm') : ''}
                         {alert.status !== 'active' ? ' · resolved' : ''}
                       </p>
@@ -209,20 +148,6 @@ export function Header() {
           )}
         </div>
 
-        {/* Executive Profile Pill */}
-        <Link
-          to="/profile"
-          aria-label={`Your profile, ${displayName}`}
-          className="toolbar-profile-pill group inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full border border-line bg-surface hover:bg-surface-soft transition-colors shadow-2xs"
-        >
-          <div
-            className="w-7 h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-xs shrink-0"
-            aria-hidden="true"
-          >
-            {userInitial}
-          </div>
-          <span className="text-xs font-bold text-ink pr-1">{displayName}</span>
-        </Link>
       </div>
     </header>
   );

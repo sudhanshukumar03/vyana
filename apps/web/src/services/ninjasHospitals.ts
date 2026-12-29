@@ -134,7 +134,7 @@ export async function fetchNinjasHospitals(
         id: `ninja-${idx}-${lat}-${lon}`,
         name: rawName,
         type: 'facility',
-        categoryLabel: rawCareType,
+        categoryLabel: 'Hospital',
         address: street || 'Address not supplied',
         city: rawCity || undefined,
         state: rawState || undefined,

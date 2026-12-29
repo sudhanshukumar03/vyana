@@ -6,7 +6,7 @@ async function account(page:Page) {
   // fixture creation does not consume the real 20/min authentication limit.
   // Reload/refresh/logout behavior below still exercises the real API.
   await page.route('**/api/v1/auth/refresh',route=>route.fulfill({status:401,json:{error:'Authentication required'}}),{times:1});
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByRole('button',{name:'Create one'}).click();
   await page.getByLabel('Email',{exact:true}).fill(`browser-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`);
   await page.getByLabel('Password',{exact:true}).fill('browser-test-password');
@@ -23,7 +23,7 @@ async function onboard(page:Page) {
   await page.getByRole('button',{name:'Next',exact:true}).click();
   await page.getByLabel('Medications (optional)',{exact:true}).fill('Preserve medication note');
   await page.getByLabel('Allergies (optional)',{exact:true}).fill('Preserve allergy note');
-  await page.getByRole('button',{name:'Finish',exact:true}).click();
+  await page.getByRole('button',{name:'Finish Setup',exact:true}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 for(const width of [320,390,768,1440]) test(`onboarding is usable at ${width}px and contains keyboard focus`,async({page})=>{
@@ -40,13 +40,15 @@ test('profile edits preserve private fields, SOS resolves and logout clears the 
   await page.goto('/profile');await page.getByRole('button',{name:'Edit',exact:true}).click();
   await page.getByRole('button',{name:'Next',exact:true}).click();await page.getByRole('button',{name:'Next',exact:true}).click();
   await expect(page.getByLabel('Medications (optional)',{exact:true})).toHaveValue('Preserve medication note');
-  await page.getByRole('button',{name:'Finish',exact:true}).click();
+  await page.getByRole('button',{name:'Finish Setup',exact:true}).click();
   await page.goto('/emergency');await page.getByRole('button',{name:'Trigger Emergency SOS',exact:true}).click();
   await page.getByRole('button',{name:'Confirm SOS request',exact:true}).click();await expect(page.getByRole('heading',{name:'SOS recorded',exact:true})).toBeVisible();
   await page.getByRole('button',{name:/Notifications,/}).click();await page.getByRole('button',{name:'Resolve',exact:true}).click();
   await page.setViewportSize({width:390,height:900});
   await page.getByRole('button',{name:'Open navigation',exact:true}).click();
-  await page.getByRole('dialog',{name:'Main navigation',exact:true}).getByRole('button',{name:'Sign out',exact:true}).click();await expect(page.getByLabel('Password',{exact:true})).toBeVisible();
+  const drawer=page.getByRole('dialog',{name:'Main navigation',exact:true});
+  await drawer.locator('.sidebar-account summary').click();
+  await drawer.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page.getByLabel('Password',{exact:true})).toBeVisible();
   await page.reload();await expect(page.getByLabel('Password',{exact:true})).toBeVisible();
 });
 test('reduced motion and important screens pass automated accessibility checks',async({page})=>{

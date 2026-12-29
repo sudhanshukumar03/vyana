@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {BarChart,Bar,XAxis,YAxis,Tooltip,ResponsiveContainer,CartesianGrid} from 'recharts';
 import {apiJson} from '../services/api';
 import type {GoogleActivityTimeline,GoogleTimelineMetric,GoogleHealthDay} from '../../../../shared/types/google-health';
-import {Clock} from 'lucide-react';
+import {ChartNoAxesColumn, Clock, List} from 'lucide-react';
 
 const metrics:Record<GoogleTimelineMetric,{label:string;unit:string;peak:string}>={
   steps:{label:'Steps',unit:'steps',peak:'Most steps in a recorded period'},
@@ -37,7 +37,7 @@ export function ActivityTimeline({date,timezone,days=[]}:{date:string;timezone:s
   const range=(start:string,end:string,offset=hasClockChange)=>`${time(start,offset)} – ${time(end,offset)}`;
   const timestamp=(value:string)=>new Date(value).toLocaleString(undefined,{timeZone:timezone,month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',fractionalSecondDigits:3,hourCycle:'h23'});
   return <section className="activity-statistics" aria-labelledby="activity-timeline-title" aria-busy={loading}>
-    <header className="activity-statistics-header"><div><h2 id="activity-timeline-title">Statistics</h2><p>{timezone}</p></div>
+    <header className="activity-statistics-header"><div><h2 id="activity-timeline-title">Statistics</h2><p>Hourly breakdown <span aria-hidden="true">·</span> {timezone}</p></div>
         <div className="activity-chart-control"><label htmlFor="activity-timeline-metric" className="sr-only">Show hourly</label>
           <select id="activity-timeline-metric" value={metric} onChange={event=>setSelection(event.target.value as GoogleTimelineMetric)}>
             {Object.entries(metrics).map(([key,value])=><option key={key} value={key}>{value.label}</option>)}
@@ -48,19 +48,31 @@ export function ActivityTimeline({date,timezone,days=[]}:{date:string;timezone:s
     {error&&<div className="activity-chart-error"><p role="alert">{error}</p><button type="button" className="ui-button secondary" onClick={()=>{setPages([null]);setRetry(value=>value+1);}}>Reload records</button></div>}
     {timeline&&timeline.interval_count>0?<>
         {hours.some(hour=>hour[metric]!==null)?<div className="activity-hourly-chart" role="img" aria-label={`Hourly ${details.label.toLowerCase()} for ${date}. Exact values are in hourly totals.`}>
-          <ResponsiveContainer width="100%" height="100%"><BarChart data={hours}>
-            <CartesianGrid vertical={false} stroke="#eef0f4"/>
-            <XAxis dataKey="start_time" tickFormatter={value=>time(value)} minTickGap={30} axisLine={false} tickLine={false} tick={{fill:'#606779',fontSize:12}}/>
-            <YAxis width={38} axisLine={false} tickLine={false} tick={{fill:'#606779',fontSize:12}}/>
-            <Tooltip cursor={{fill:'#fff4eb'}} labelFormatter={value=>{const hour=hours.find(row=>row.start_time===value);return hour?range(hour.start_time,hour.end_time,true):time(String(value),true);}}/>
-            <Bar dataKey={metric} name={`${details.label} (${details.unit})`} fill="#d97736" maxBarSize={18} radius={[5,5,2,2]} isAnimationActive={false}/>
+          <ResponsiveContainer width="100%" height="100%"><BarChart data={hours} margin={{top:8,right:8,bottom:0,left:0}}>
+            <CartesianGrid vertical={false} stroke="var(--activity-panel-line)" strokeDasharray="3 4"/>
+            <XAxis dataKey="start_time" tickFormatter={value=>time(value)} minTickGap={28} axisLine={false} tickLine={false} tickMargin={8} tick={{fill:'var(--activity-panel-muted)',fontSize:12}}/>
+            <YAxis width={42} axisLine={false} tickLine={false} tickMargin={7} tick={{fill:'var(--activity-panel-muted)',fontSize:12}}/>
+            <Tooltip
+              cursor={{fill:'var(--activity-panel-fill)'}}
+              contentStyle={{backgroundColor:'var(--activity-panel-popover)',borderColor:'var(--activity-panel-line)',borderRadius:12}}
+              labelStyle={{color:'var(--activity-panel-muted)'}}
+              itemStyle={{color:'white'}}
+              labelFormatter={value=>{const hour=hours.find(row=>row.start_time===value);return hour?range(hour.start_time,hour.end_time,true):time(String(value),true);}}
+            />
+            <Bar dataKey={metric} name={`${details.label} (${details.unit})`} fill="var(--activity-panel-accent)" maxBarSize={32} radius={[5,5,0,0]} isAnimationActive={false}/>
           </BarChart></ResponsiveContainer>
         </div>:<p className="activity-chart-empty">No hourly {details.label.toLowerCase()} available.</p>}
-        <div className="activity-peak" data-testid="activity-peak"><span className="activity-peak-icon"><Clock aria-hidden="true"/></span><div><p>{details.peak}</p>
-          {peaks.length?<><strong>{range(peaks[0].start_time,peaks[0].end_time)}</strong><span>{number(maximum)} {details.unit}{peaks.length>1?` · tied with ${peaks.length-1} other ${peaks.length===2?'period':'periods'}`:''}</span></>:<span>No positive {details.label.toLowerCase()} recorded.</span>}
-        </div></div>
-    </>:!loading&&!error&&<div className="activity-chart-empty"><Clock aria-hidden="true"/><p>Your hourly breakdown will appear here.</p></div>}
-    {(Boolean(timeline?.interval_count)||days.some(day=>[day.steps,day.distance_km,day.active_minutes,day.active_calories_kcal].some(value=>value!=null)))&&<details className="activity-records activity-all-records"><summary>View activity records</summary>
+        <div className="activity-peak" data-testid="activity-peak">
+          <span className="activity-peak-icon"><Clock aria-hidden="true"/></span>
+          <div><p>{details.peak}</p>
+            {peaks.length?<strong>{range(peaks[0].start_time,peaks[0].end_time)}</strong>:<span>No positive {details.label.toLowerCase()} recorded.</span>}
+          </div>
+          {peaks.length>0&&<div className="activity-peak-total"><strong>{number(maximum)} {details.unit}</strong>
+            {peaks.length>1&&<span>Tied with {peaks.length-1} other {peaks.length===2?'period':'periods'}</span>}
+          </div>}
+        </div>
+    </>:!loading&&!error&&<div className="activity-chart-empty"><ChartNoAxesColumn aria-hidden="true"/><p>No hourly records for this date.</p></div>}
+    {(Boolean(timeline?.interval_count)||days.some(day=>[day.steps,day.distance_km,day.active_minutes,day.active_calories_kcal].some(value=>value!=null)))&&<details className="activity-records"><summary><List aria-hidden="true"/>View activity records</summary>
       <label htmlFor="activity-record-view" className="sr-only">Record type</label><select id="activity-record-view" className="ui-input" value={recordView} onChange={event=>setRecordView(event.target.value)}><option value="timestamps">Original timestamps</option><option value="hours">Hourly totals</option><option value="days">Daily totals</option></select>
       {recordView==='hours'&&<>
           <div className="activity-records-scroll" tabIndex={0} role="region" aria-label="Hourly activity totals"><table>

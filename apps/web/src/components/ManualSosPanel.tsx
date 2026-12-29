@@ -87,31 +87,20 @@ export function ManualSosPanel() {
   return (
     <section
       className="surface p-3.5 sm:p-4 space-y-3 rounded-xl border border-line bg-surface shadow-2xs"
+      id="sos"
+      tabIndex={-1}
       aria-labelledby="manual-sos-title"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2.5 border-b border-line">
-        <div>
-          <div className="flex items-center gap-2 mb-0.5">
-            <span className="p-1 rounded-md bg-rose-500/10 text-rose-600 border border-rose-500/20">
-              <ShieldAlert className="w-4 h-4" aria-hidden="true" />
-            </span>
-            <h2 id="manual-sos-title" className="text-base font-bold text-ink">
-              Emergency SOS
-            </h2>
-          </div>
-          <p className="text-[11px] text-muted">
-            Record an in-app emergency alert, broadcast vital telemetry, and trigger configured caregiver dispatches.
-          </p>
+      <header className="space-y-1.5 pb-2.5 border-b border-line">
+        <div className="flex items-center gap-2">
+          <span className="p-1 rounded-md bg-rose-500/10 text-rose-600 border border-rose-500/20">
+            <ShieldAlert className="w-4 h-4" aria-hidden="true" />
+          </span>
+          <h2 id="manual-sos-title" className="text-base font-bold text-ink">Emergency SOS</h2>
         </div>
-
-        <Link
-          to="/settings#sos-settings"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline shrink-0"
-        >
-          <span>SOS Preferences</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
-      </div>
+        <p className="text-sm font-semibold text-ink">For a life-threatening emergency, call your local emergency number.</p>
+        <p className="text-xs text-muted">Vyana SOS records an incident and can notify your configured contacts.</p>
+      </header>
 
       {/* Readiness Status Box */}
       <div
@@ -141,19 +130,19 @@ export function ManualSosPanel() {
             {!overview
               ? 'Verifying notification dispatch configuration…'
               : !sharing
-              ? 'Contact notifications are disabled in settings. SOS will record an in-app incident only.'
+              ? 'Contact notifications are off. SOS will record an in-app incident only.'
               : !recipients
               ? 'No emergency contacts selected. SOS will record an in-app alert only.'
               : !services
               ? 'External SMS/Call sending services are not configured. Notifications will remain local.'
               : 'Contact notifications enabled. Incident reports, GPS coordinates, and latest vitals will be queued.'}
           </p>
-          {!setupComplete && (
+          {!setupComplete && phase !== 'recorded' && (
             <Link
               to="/settings#sos-settings"
-              className="inline-flex items-center gap-1 mt-1.5 text-xs font-bold text-brand hover:underline"
+              className="inline-flex min-h-11 items-center gap-1 mt-1.5 text-xs font-bold text-brand hover:underline"
             >
-              <span>Configure emergency recipients &amp; gateways</span>
+              <span>Configure SOS</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           )}
@@ -179,15 +168,15 @@ export function ManualSosPanel() {
               ? 'Incident saved to timeline. No external notifications were queued due to settings.'
               : result.delivery_status === 'setup_required'
               ? 'Emergency event registered. Gateway setup is required before outbound calls or SMS can transmit.'
-              : 'Emergency dispatch triggered! Incident details and vital telemetry have been dispatched.'}
+              : 'Contact notifications were queued. Check delivery history for updates.'}
           </p>
           {incident?.notifications && incident.notifications.length > 0 && (
             <div className="bg-white/80 rounded-xl p-3 border border-emerald-100 space-y-1.5">
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-1">Queued Dispatches</p>
+              <p className="text-xs font-semibold text-emerald-800 mb-1">Notification status</p>
               {incident.notifications.map((job) => (
-                <div key={job.id} className="text-xs text-slate-700 flex items-center justify-between">
+                <div key={job.id} className="text-xs text-slate-700">
                   <span className="font-semibold">{job.contact_name}</span>
-                  <span className="font-mono text-[11px] bg-slate-100 px-2 py-0.5 rounded">
+                  {' · '}<span className="text-[11px]">
                     {job.channel.toUpperCase()} · {sosNotificationLabel(job, overview!.capabilities)}
                   </span>
                 </div>
@@ -212,12 +201,12 @@ export function ManualSosPanel() {
           <p className="text-xs sm:text-sm text-rose-950 leading-relaxed">
             {setupComplete
               ? 'Are you sure you want to broadcast an emergency alert? This will immediately notify your designated caregivers and emergency contacts.'
-              : 'Confirm to record an emergency alert in your health log. Note: external contact gateway setup is incomplete.'}
+              : 'Notification setup is incomplete. Confirm to record an in-app alert.'}
           </p>
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <button
               type="button"
-              className="px-4 py-2 rounded-xl text-xs font-semibold bg-surface hover:bg-surface-soft border border-line text-ink transition-colors"
+              className="min-h-11 px-4 py-2 rounded-xl text-xs font-semibold bg-surface hover:bg-surface-soft border border-line text-ink transition-colors"
               disabled={phase === 'sending'}
               onClick={() => setPhase('idle')}
             >
@@ -226,7 +215,7 @@ export function ManualSosPanel() {
             <button
               type="button"
               aria-label="Confirm SOS request"
-              className="px-5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs shadow-rose-600/20 transition-all flex items-center gap-2"
+              className="min-h-11 px-5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs shadow-rose-600/20 transition-all flex items-center gap-2"
               disabled={phase === 'sending'}
               onClick={() => void confirm()}
             >
@@ -236,13 +225,7 @@ export function ManualSosPanel() {
           </div>
         </div>
       ) : (
-        /* The Big Bold SOS Dial */
-        <div className="flex flex-col items-center justify-center py-2 sm:py-3 text-center">
-          <div className="relative flex items-center justify-center group mb-2">
-            {/* Pulsing halo */}
-            <span className="absolute w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-rose-500/20 animate-ping pointer-events-none duration-1000" />
-            <span className="absolute w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-rose-500/10 pointer-events-none" />
-
+        <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
               aria-label="Trigger Emergency SOS"
@@ -252,17 +235,12 @@ export function ManualSosPanel() {
                 }
                 setPhase('confirm');
               }}
-              className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-tr from-rose-700 via-rose-600 to-rose-500 text-white font-extrabold text-lg sm:text-xl tracking-wider flex flex-col items-center justify-center gap-0.5 shadow-md shadow-rose-600/30 hover:scale-105 active:scale-95 transition-all duration-200 border-2 border-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-500/40 cursor-pointer"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
             >
               <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
               <span>SOS</span>
             </button>
-          </div>
-
-          <p className="text-xs font-semibold text-ink">
-            Press the red SOS button to begin emergency triage broadcast.
-          </p>
-          <p className="text-[11px] text-muted mt-0.5">Requires confirmation on next step to avoid accidental triggering.</p>
+            <p className="text-xs text-muted">You’ll confirm before recording the alert.</p>
         </div>
       )}
     </section>

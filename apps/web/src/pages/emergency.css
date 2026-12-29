@@ -1,0 +1,77 @@
+.hospital-finder {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: clamp(14px, 2.4vw, 26px);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+
+.hospital-heading, .hospital-results-heading, .hospital-map > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.hospital-heading h2 { font: 750 21px/1.25 var(--font-display); letter-spacing: -.025em; }
+.hospital-heading p, .hospital-results-heading p, .hospital-attribution { margin-top: 4px; color: var(--color-muted); font-size: 13px; }
+.hospital-heading button svg, .hospital-search button svg { width: 17px; height: 17px; }
+.hospital-search { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: end; }
+.hospital-search label, .hospital-map-select { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 650; }
+.hospital-search button { min-height: 48px; }
+.hospital-quick summary { display: flex; align-items: center; color: var(--color-brand); cursor: pointer; font-size: 13px; }
+.hospital-quick summary::before { content: '›' / ''; margin-right: 8px; font-size: 18px; }
+.hospital-quick[open] summary::before { transform: rotate(90deg); }
+.hospital-quick > div, .hospital-filters, .hospital-facility-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.hospital-quick button, .hospital-filters button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 9px;
+  color: var(--color-ink);
+  font-size: 13px;
+}
+.hospital-quick button:hover, .hospital-filters button:hover { background: var(--color-surface-soft); }
+.hospital-filters button[aria-pressed="true"] { border-color: var(--color-brand); background: var(--color-surface-soft); color: var(--color-brand); font-weight: 750; }
+.hospital-feedback { padding: 12px 14px; border-radius: 9px; background: var(--color-surface-soft); color: var(--color-muted); font-size: 14px; }
+.hospital-feedback.hospital-error { background: var(--color-critical-bg); color: var(--color-critical); }
+.hospital-results-heading h3 { font-size: 16px; font-weight: 750; }
+.hospital-results-heading label { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.hospital-results-heading select { width: auto; min-height: 44px; font-size: 14px; }
+.hospital-results { display: grid; align-items: start; gap: 12px; min-width: 0; }
+.hospital-list { display: grid; align-content: start; gap: 8px; max-height: 440px; overflow: auto; padding: 2px; }
+.hospital-list li { min-width: 0; padding: 14px; border: 1px solid var(--color-line); border-radius: 10px; overflow-wrap: anywhere; }
+.hospital-list li.is-selected { border-color: var(--color-brand); }
+.hospital-list h4 { font-size: 15px; font-weight: 750; }
+.hospital-list p { margin-top: 4px; color: var(--color-muted); font-size: 13px; }
+.hospital-facility-actions { margin-top: 8px; gap: 4px 10px; }
+.hospital-facility-actions :is(a,button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--color-brand);
+  font-size: 13px;
+  font-weight: 650;
+}
+.hospital-facility-actions :is(a,button):hover { text-decoration: underline; text-underline-offset: 3px; }
+.hospital-facility-actions svg { width: 15px; height: 15px; flex-shrink: 0; }
+.hospital-map { overflow: hidden; min-width: 0; border: 1px solid var(--color-line); border-radius: 10px; }
+.hospital-map > div { padding: 5px 12px; }
+.hospital-map strong { overflow-wrap: anywhere; }
+.hospital-map iframe { display: block; width: 100%; min-height: 320px; border: 0; background: var(--color-surface-soft); }
+.hospital-finder :is(a,button,select,input,summary):focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
+@media (min-width: 850px) {
+  .hospital-results-split { grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); }
+  .hospital-results-split iframe { min-height: 384px; }
+}
+
+@media (max-width: 420px) {
+  .hospital-search { grid-template-columns: minmax(0,1fr); }
+  .hospital-search button { justify-self: start; }
+}
+#sos { scroll-margin-block-start: 16px; }

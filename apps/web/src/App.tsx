@@ -1,6 +1,7 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useHealthStore } from './store/useHealthStore';
 import { Layout } from './components/Layout';
+import { PageHeader } from './components/PageHeader';
 import { lazy, Suspense, useEffect } from 'react';
 
 const Dashboard = lazy(() => import('./pages/Dashboard').then(module => ({ default: module.Dashboard })));
@@ -31,12 +32,15 @@ function App() {
         {!token ? (
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/admin" element={<AdminOperations />} />
+            <Route path="/operations" element={<AdminOperations />} />
             <Route path="/overview" element={<LandingPage />} />
             <Route path="/about" element={<LandingPage />} />
             <Route path="*" element={<LandingPage />} />
           </Routes>
         ) : (
           <Routes>
+            <Route path="/login" element={<Navigate to="/" replace />} />
             <Route path="/overview" element={<LandingPage />} />
             <Route path="/about" element={<LandingPage />} />
             <Route path="/" element={<Layout />}>
@@ -54,7 +58,7 @@ function App() {
               <Route path="assistant" element={<Assistant />} />
               <Route path="admin" element={<AdminOperations />} />
               <Route path="operations" element={<AdminOperations />} />
-              <Route path="*" element={<p>Page not found. Use navigation to return to your dashboard.</p>} />
+              <Route path="*" element={<PageHeader title="Page not found" description="Use navigation to return to your dashboard." />} />
             </Route>
           </Routes>
         )}

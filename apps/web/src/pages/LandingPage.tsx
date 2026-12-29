@@ -336,17 +336,12 @@ export default function LandingPage() {
                 }`}
               />
 
-              {/* Top Bar: Live Status & ESP32 Chip */}
-              <div className="flex items-center justify-between pb-4 border-b border-white/10 relative z-10">
+              <div className="pb-4 border-b border-white/10 relative z-10">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50" />
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                    Live Telemetry Stream
+                    Telemetry preview
                   </span>
                 </div>
-                <span className="text-[11px] font-mono font-bold px-3 py-1 rounded-full bg-white/10 text-slate-200 border border-white/10">
-                  ESP32 50Hz
-                </span>
               </div>
 
               {/* Main Vitals Stats Row */}
