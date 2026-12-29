@@ -38,9 +38,12 @@ std::atomic<uint32_t> rejected{0};
 uint32_t retried = 0;
 
 // Separate bounded waveform buffer; health-summary queues keep their priority.
+constexpr size_t WAVEFORM_BATCH_SAMPLES=128;
+constexpr size_t WAVEFORM_JSON_CAPACITY=JSON_OBJECT_SIZE(5)+JSON_ARRAY_SIZE(WAVEFORM_BATCH_SAMPLES)
+  +WAVEFORM_BATCH_SAMPLES*JSON_ARRAY_SIZE(3)+192; // Room for copied keys, source, session and timestamp.
 ADBenchBuffer<512> waveformBuffer;
-ADBenchSample waveformSamples[128];
-StaticJsonDocument<12288> waveformDocument;
+ADBenchSample waveformSamples[WAVEFORM_BATCH_SAMPLES];
+StaticJsonDocument<WAVEFORM_JSON_CAPACITY> waveformDocument;
 char waveformPayload[4096];
 uint64_t waveformCursor=0,waveformPendingCursor=0,waveformDropped=0;
 uint32_t waveformPendingAt=0;
@@ -54,7 +57,7 @@ bool prepareECG(uint32_t now) {
   if(waveformPending){waveformCursor=waveformPendingCursor;waveformPending=false;}
   const time_t seconds=time(nullptr);if(seconds<1700000000)return false;
   ADBenchBatch batch;
-  {ECGStateGuard guard;batch=waveformBuffer.copyAfter(waveformCursor,waveformSamples,128);}
+  {ECGStateGuard guard;batch=waveformBuffer.copyAfter(waveformCursor,waveformSamples,WAVEFORM_BATCH_SAMPLES);}
   if(!batch.count||(batch.count<64&&uint32_t(now-waveformSamples[0].uptime)<1000))return false;
   waveformDropped+=batch.missed;
   int64_t epochMs=int64_t(seconds)*1000;

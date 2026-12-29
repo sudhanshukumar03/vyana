@@ -13,7 +13,7 @@ withDatabase('SOS settings, reports and durable dispatch against disposable Post
   let pool:Pool,runtime:ReturnType<typeof createApplication>,alice:string,bob:string,key:string,deviceId:string;
   let doctor:number,family:number,foreignContact:number,userId:number;
   const config=loadConfig({DATABASE_URL:process.env.TEST_DATABASE_URL||'postgresql://postgres@127.0.0.1/test_test',
-    JWT_SECRET:'sos-test-signing-key-at-least-32-characters',AI_INTERNAL_SECRET:'sos-test-internal-key-at-least-32-characters',
+    JWT_SECRET:randomUUID(),AI_INTERNAL_SECRET:randomUUID(),
     WEB_ORIGIN:'http://localhost:5173',STALE_SECONDS:'60',SOS_DELIVERY_ENABLED:'true',RESEND_API_KEY:'not-a-real-key',
     SOS_FROM_EMAIL:'sender@example.test',TWILIO_ACCOUNT_SID:'AC'+'1'.repeat(32),TWILIO_AUTH_TOKEN:'not-a-real-token',TWILIO_FROM_NUMBER:'+12025550100'});
   const api=()=>request(runtime.app),auth=(token:string)=>({Authorization:`Bearer ${token}`});

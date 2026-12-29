@@ -1,6 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { randomUUID } from 'crypto';
 import request from 'supertest';
 import { Pool } from 'pg';
 import { loadEnvironment } from '../src/environment';
@@ -18,8 +19,7 @@ afterEach(() => { fs.unlinkSync(filename); fs.rmdirSync(directory); });
 test('host dev loads its service origin over an inherited Compose origin', async () => {
   const env = { TS_NODE_DEV: 'true', WEB_ORIGIN: 'http://localhost:18082',
     DATABASE_URL: 'postgresql://localhost/environment_test',
-    JWT_SECRET: 'environment-test-signing-secret-at-least-32-characters',
-    AI_INTERNAL_SECRET: 'environment-test-internal-secret-at-least-32-characters' };
+    JWT_SECRET: randomUUID(), AI_INTERNAL_SECRET: randomUUID() };
   expect(loadEnvironment(env, filename).error).toBeUndefined();
   const config = loadConfig(env);
   expect(config.origin).toBe('http://localhost:5173');

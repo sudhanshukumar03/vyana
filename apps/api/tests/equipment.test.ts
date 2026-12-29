@@ -1,4 +1,5 @@
 import request from 'supertest';
+import {randomUUID} from 'crypto';
 import {Pool} from 'pg';
 import {createPool,migrate} from '../src/db';
 import {createApplication} from '../src/app';
@@ -18,8 +19,8 @@ withDatabase('independent live equipment against disposable PostgreSQL',()=>{
     pool=createPool(db);
     await pool.query('DROP SCHEMA public CASCADE; DROP SCHEMA IF EXISTS legacy CASCADE; CREATE SCHEMA public');
     await migrate(pool);
-    runtime=createApplication(pool,loadConfig({DATABASE_URL:db,JWT_SECRET:'equipment-test-signing-key-at-least-32-characters',
-      AI_INTERNAL_SECRET:'equipment-test-internal-key-at-least-32-characters',WEB_ORIGIN:'http://localhost:5173'}));
+    runtime=createApplication(pool,loadConfig({DATABASE_URL:db,JWT_SECRET:randomUUID(),
+      AI_INTERNAL_SECRET:randomUUID(),WEB_ORIGIN:'http://localhost:5173'}));
     await new Promise<void>(resolve=>runtime.server.listen(0,'127.0.0.1',resolve));
     token=(await api().post('/api/v1/auth/register').send({email:'probe@example.test',password:'equipment-tests-password'}).expect(201)).body.token;
     other=(await api().post('/api/v1/auth/register').send({email:'other@example.test',password:'equipment-tests-password'}).expect(201)).body.token;

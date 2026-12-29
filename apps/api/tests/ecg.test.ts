@@ -13,7 +13,7 @@ import {createApplication} from '../src/app';
     const db=process.env.TEST_DATABASE_URL!;
     if(!new URL(db).pathname.endsWith('_test')||process.env.ALLOW_TEST_RESET!=='1')throw Error('Explicit disposable database required');
     pool=createPool(db);await pool.query('DROP SCHEMA public CASCADE; DROP SCHEMA IF EXISTS legacy CASCADE; CREATE SCHEMA public');await migrate(pool);
-    runtime=createApplication(pool,loadConfig({DATABASE_URL:db,JWT_SECRET:'synthetic-ecg-signing-secret-at-least-32',AI_INTERNAL_SECRET:'synthetic-ecg-internal-secret-at-least-32'}));
+    runtime=createApplication(pool,loadConfig({DATABASE_URL:db,JWT_SECRET:randomUUID(),AI_INTERNAL_SECRET:randomUUID()}));
     await new Promise<void>(resolve=>runtime.server.listen(0,'127.0.0.1',resolve));
     const login=(await api().post('/api/v1/auth/register').send({email:'ecg@example.test',password:'synthetic-ecg-password'}).expect(201)).body;
     token=login.token;owner=login.user.id;

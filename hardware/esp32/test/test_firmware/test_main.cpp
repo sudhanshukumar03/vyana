@@ -24,7 +24,8 @@ void tearDown() {}
 void waveform_batches_keep_exact_samples_offsets_and_retry_identity() {
   for(uint32_t i=0;i<128;++i)captureECGSample(4000+i*4,uint16_t(2000+i),i==2,false);
   TEST_ASSERT_TRUE(prepareECG(5000));
-  StaticJsonDocument<12288> parsed;TEST_ASSERT_FALSE(bool(deserializeJson(parsed,waveformPayload)));
+  StaticJsonDocument<WAVEFORM_JSON_CAPACITY> parsed;
+  TEST_ASSERT_FALSE(bool(deserializeJson(parsed,static_cast<const char*>(waveformPayload))));
   TEST_ASSERT_EQUAL(128,parsed["samples"].size());TEST_ASSERT_EQUAL(1,parsed["sequence"].as<uint64_t>());
   TEST_ASSERT_EQUAL(0,parsed["samples"][0][0]);TEST_ASSERT_EQUAL(508,parsed["samples"][127][0]);
   TEST_ASSERT_EQUAL(2127,parsed["samples"][127][1]);TEST_ASSERT_EQUAL(1,parsed["samples"][2][2]);
@@ -35,7 +36,8 @@ void waveform_batches_keep_exact_samples_offsets_and_retry_identity() {
 void waveform_overflow_exposes_sequence_loss_and_bounds_payload() {
   for(uint32_t i=0;i<700;++i)captureECGSample(1000+i*4,4095,false,false);
   TEST_ASSERT_TRUE(prepareECG(5000));TEST_ASSERT_EQUAL(188,waveformDropped);
-  StaticJsonDocument<12288> parsed;TEST_ASSERT_FALSE(bool(deserializeJson(parsed,waveformPayload)));
+  StaticJsonDocument<WAVEFORM_JSON_CAPACITY> parsed;
+  TEST_ASSERT_FALSE(bool(deserializeJson(parsed,static_cast<const char*>(waveformPayload))));
   TEST_ASSERT_EQUAL(189,parsed["sequence"].as<uint64_t>());TEST_ASSERT_EQUAL(128,parsed["samples"].size());
   TEST_ASSERT_TRUE(strlen(waveformPayload)<sizeof(waveformPayload));
 }
@@ -43,7 +45,8 @@ void waveform_clock_and_millis_rollover_are_bounded() {
   for(uint32_t i=0;i<128;++i)captureECGSample(UINT32_MAX-255+i*4,2000,false,false);
   testEpoch=0;TEST_ASSERT_FALSE(prepareECG(300));testEpoch=1800000000;
   TEST_ASSERT_TRUE(prepareECG(300));
-  StaticJsonDocument<12288> parsed;TEST_ASSERT_FALSE(bool(deserializeJson(parsed,waveformPayload)));
+  StaticJsonDocument<WAVEFORM_JSON_CAPACITY> parsed;
+  TEST_ASSERT_FALSE(bool(deserializeJson(parsed,static_cast<const char*>(waveformPayload))));
   TEST_ASSERT_EQUAL(508,parsed["samples"][127][0]);
 }
 void primeRealVitals() {
