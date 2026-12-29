@@ -1,60 +1,196 @@
+import {EquipmentHistory} from '../components/EquipmentHistory';
 import { useHealthStore } from '../store/useHealthStore';
-import { Clock } from 'lucide-react';
+import { isGeneratedSource, readingSourceLabel } from '../services/equipment';
+import { Download, Filter } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
+import { apiJson } from '../services/api';
+import { mergeHistory } from '../store/useHealthStore';
+import type { VitalReading } from '../../../../shared/types/health';
+import { PageHeader } from '../components/PageHeader';
 
 export default function History() {
-  const { historicalVitals } = useHealthStore();
+  const owner = useHealthStore(state => state.user?.id);
+  const device = useHealthStore(state => state.device?.id);
+  return <HistoryPages key={`${owner}:${device}`} />;
+}
+
+function HistoryPages() {
+  const historicalVitals = useHealthStore(state => state.historicalVitals);
+  const [rows, setRows] = useState<VitalReading[]>([]);
+  const [cursors, setCursors] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [filterAbnormal, setFilterAbnormal] = useState(false);
+  const cursor = cursors.at(-1);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true); setError('');
+    void apiJson<VitalReading[]>(`/vitals/trends?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setRows(data); })
+      .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'History could not be loaded.'); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [cursor, retry]);
+
+  useEffect(() => {
+    if (!cursor) setRows(previous => mergeHistory(previous, historicalVitals, 100));
+  }, [historicalVitals, cursor]);
+
+  const oldest = rows[0];
+
+  const filteredRows = useMemo(() => {
+    if (!filterAbnormal) return rows;
+    return rows.filter(r =>
+      r.heart_rate > 100 || r.heart_rate < 50 ||
+      r.spo2 < 95 ||
+      r.temperature > 37.8 || r.temperature < 35.5 ||
+      r.ecg_status !== 'Normal'
+    );
+  }, [rows, filterAbnormal]);
+
+  const exportCsv = () => {
+    if (!rows.length) return;
+    const headers = ['Timestamp', 'Heart Rate (bpm)', 'SpO2 (%)', 'Temperature (°C)', 'ECG Status', 'Source'];
+    const lines = [
+      headers.join(','),
+      ...rows.map(r => [
+        `"${new Date(r.timestamp).toISOString()}"`,
+        r.heart_rate,
+        r.spo2,
+        r.temperature.toFixed(1),
+        `"${r.ecg_status}"`,
+        `"${isGeneratedSource(r.source)?'Simulated':'Recorded'}: ${r.source.replaceAll('"','""')}"`
+      ].join(','))
+    ].join('\n');
+    const blob = new Blob([lines], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `vyana-vitals-history-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const ecgBadge = (status: string) => {
+    if (status === 'Normal') return 'bg-emerald-50 text-emerald-700 border-emerald-200/70 font-semibold';
+    if (status === 'Irregular') return 'bg-rose-50 text-rose-700 border-rose-200/70 font-bold';
+    return 'bg-amber-50 text-amber-800 border-amber-200/70';
+  };
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center space-x-3 mb-6">
-        <Clock className="w-8 h-8 text-blue-600" />
-        <h1 className="text-2xl font-bold text-gray-900">Vitals History</h1>
+    <div className="page-stack max-w-6xl mx-auto w-full space-y-6">
+      <PageHeader
+        title="History"
+        action={
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={!rows.length}
+            className="ui-button secondary text-xs"
+            aria-label="Export loaded rows to CSV"
+          >
+            <Download className="w-4 h-4" /> Export loaded rows
+          </button>
+        }
+      />
+
+      <div className="table-toolbar flex items-center justify-between flex-wrap gap-3" aria-label="History pages">
+        <div className="flex items-center gap-2">
+          <button
+            className="ui-button secondary text-xs"
+            disabled={loading || !cursors.length}
+            onClick={() => setCursors(previous => previous.slice(0, -1))}
+          >
+            Newer readings
+          </button>
+          <button
+            className="ui-button secondary text-xs"
+            disabled={loading || Boolean(error) || rows.length < 100}
+            onClick={() => oldest && setCursors(previous => [...previous, `${oldest.observed_at}|${oldest.id}`])}
+          >
+            Older readings
+          </button>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            aria-pressed={filterAbnormal}
+            onClick={() => setFilterAbnormal(v => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all shadow-2xs ${
+              filterAbnormal
+                ? 'bg-rose-50 border-rose-200 text-rose-700'
+                : 'bg-surface border-line text-muted hover:text-ink hover:bg-surface-soft'
+            }`}
+          >
+            <Filter className="w-3.5 h-3.5" />
+            {filterAbnormal ? 'Showing abnormal only' : 'Filter abnormal'}
+          </button>
+          <span role="status" className="text-xs font-semibold text-slate-600 bg-surface-soft px-3 py-1.5 rounded-xl border border-line">
+            {loading ? 'Loading history…' : `Page ${cursors.length+1} · ${filteredRows.length} readings`}
+          </span>
+        </div>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+      {error && (
+        <div role="alert" className="p-3.5 rounded-2xl bg-critical-bg border border-critical/30 text-critical text-sm flex items-center justify-between">
+          <span>{error}</span>
+          <button className="underline font-semibold ml-3" onClick={() => setRetry(value => value + 1)}>Retry</button>
+        </div>
+      )}
+
+      <div aria-busy={loading} className="surface rounded-2xl border border-line bg-surface shadow-xs overflow-hidden">
+        <div className="table-scroll overflow-x-auto" tabIndex={0} aria-label="Vitals history table">
+          <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-100 text-sm font-medium text-gray-500 uppercase tracking-wider">
-                <th className="p-4">Timestamp</th>
-                <th className="p-4">Heart Rate (bpm)</th>
-                <th className="p-4">SpO2 (%)</th>
-                <th className="p-4">Temperature (°C)</th>
-                <th className="p-4">ECG Status</th>
+              <tr className="bg-surface-soft/60 border-b border-line text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th scope="col" className="px-4 py-3">Timestamp</th>
+                <th scope="col" className="px-4 py-3">Heart Rate (bpm)</th>
+                <th scope="col" className="px-4 py-3">SpO2 (%)</th>
+                <th scope="col" className="px-4 py-3">Temperature (°C)</th>
+                <th scope="col" className="px-4 py-3">ECG Status</th>
+                <th scope="col" className="px-4 py-3">Source</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
-              {historicalVitals.length === 0 ? (
+            <tbody className="divide-y divide-line">
+              {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="p-8 text-center text-gray-500">
-                    No history data available
+                  <td colSpan={6} className="p-8 text-center text-muted">
+                    {filterAbnormal ? 'No abnormal readings found in this page.' : 'No history data available'}
                   </td>
                 </tr>
               ) : (
-                historicalVitals.map((v, i) => (
-                  <tr key={i} className="hover:bg-gray-50 transition-colors">
-                    <td className="p-4 text-sm text-gray-900">
+                [...filteredRows].reverse().map(v => (
+                  <tr key={v.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="px-4 py-3 text-ink whitespace-nowrap font-mono text-[11.5px]">
                       {new Date(v.timestamp).toLocaleString()}
                     </td>
-                    <td className="p-4 text-sm font-medium text-gray-900">
-                      <span className={v.heart_rate > 100 || v.heart_rate < 50 ? 'text-red-500' : ''}>
+                    <td className="px-4 py-3 text-sm font-medium text-ink">
+                      <span className={v.heart_rate > 120 || v.heart_rate < 45 ? 'text-critical font-bold' : ''}>
                         {v.heart_rate}
                       </span>
                     </td>
-                    <td className="p-4 text-sm text-gray-900">
-                      <span className={v.spo2 < 95 ? 'text-red-500 font-medium' : ''}>
+                    <td className="px-4 py-3 text-sm text-ink">
+                      <span className={v.spo2 < 90 ? 'text-critical font-bold' : v.spo2 < 95 ? 'text-warn font-semibold' : ''}>
                         {v.spo2}
                       </span>
                     </td>
-                    <td className="p-4 text-sm text-gray-900">
-                      {v.temperature.toFixed(1)}
+                    <td className="px-4 py-3 text-sm text-ink">
+                      <span className={v.temperature > 38 ? 'text-warn font-semibold' : ''}>
+                        {v.temperature.toFixed(1)}
+                      </span>
                     </td>
-                    <td className="p-4 text-sm">
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                        v.ecg_status === 'normal' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
-                      }`}>
+                    <td className="px-4 py-3 text-sm">
+                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${ecgBadge(v.ecg_status)}`}>
                         {v.ecg_status}
                       </span>
+                    </td>
+                    <td className={`px-4 py-3 text-sm ${isGeneratedSource(v.source)?'text-warn':'text-muted'}`}>
+                      {isGeneratedSource(v.source)?'Simulated · not measured':readingSourceLabel(v.source)}
                     </td>
                   </tr>
                 ))
@@ -63,6 +199,7 @@ export default function History() {
           </table>
         </div>
       </div>
+      <EquipmentHistory/>
     </div>
   );
 }

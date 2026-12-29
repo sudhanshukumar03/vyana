@@ -1,9 +1,10 @@
 packages:
   - 'apps/*'
-  - 'ai'
   - 'shared'
-  - 'simulator'
 allowBuilds:
   esbuild: true
-  msgpackr-extract: set this to true or false
-  workerd: set this to true or false
+injectWorkspacePackages: true
+overrides:
+  cross-spawn@7: '7.1.1'
+  engine.io@6: '6.6.13'
+  ws@8: '8.23.0'

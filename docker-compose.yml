@@ -1,16 +1,76 @@
-version: '3.8'
-
 services:
   db:
-    image: postgres:15
+    image: postgres:16-alpine
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python scripts/setup_env.py}
       POSTGRES_DB: healthguard
-    ports:
-      - "5432:5432"
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run python scripts/setup_env.py}
+    ports: ["127.0.0.1:${DB_PORT:-5433}:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
-
+      - ./infra/init-db.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d healthguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:?Run python scripts/setup_env.py}
+      MIGRATION_DATABASE_URL: ${COMPOSE_MIGRATION_DATABASE_URL:?Run python scripts/setup_env.py}
+      JWT_SECRET: ${JWT_SECRET:?Run python scripts/setup_env.py}
+      AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:?Run python scripts/setup_env.py}
+      AI_URL: http://ai:8001
+      GOOGLE_HEALTH_CLIENT_ID: ${GOOGLE_HEALTH_CLIENT_ID:-}
+      GOOGLE_HEALTH_CLIENT_SECRET: ${GOOGLE_HEALTH_CLIENT_SECRET:-}
+      GEOAPIFY_API_KEY: ${GEOAPIFY_API_KEY:-}
+      API_NINJAS_KEY: ${API_NINJAS_KEY:-}
+      GOOGLE_HEALTH_REDIRECT_URI: ${GOOGLE_HEALTH_REDIRECT_URI:-}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8080}
+      STALE_SECONDS: ${STALE_SECONDS:-30}
+      SOS_DELIVERY_ENABLED: ${SOS_DELIVERY_ENABLED:-false}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SOS_FROM_EMAIL: ${SOS_FROM_EMAIL:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+      ai: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  ai:
+    build: ./ai
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:?Run python scripts/setup_env.py}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health/live')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:80"]
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
 volumes:
   pgdata:

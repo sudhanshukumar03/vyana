@@ -1,67 +1,118 @@
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { ChevronDown } from 'lucide-react';
-import { format } from 'date-fns';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { ChartNoAxesCombined } from 'lucide-react';
+import { EmptyState } from './EmptyState';
 
-export function TrendsChart({ data }: { data: any[] }) {
-  if (!data || data.length === 0) {
-    return (
-      <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100/80 h-full min-h-[300px] flex items-center justify-center">
-        <p className="text-gray-400 font-medium">No trend data available</p>
-      </div>
-    );
-  }
-
-  const CustomTooltip = ({ active, payload, label }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-white p-3 rounded-lg shadow-lg border border-gray-100">
-          <p className="text-sm font-semibold text-gray-800 mb-1">{label}</p>
-          {payload.map((entry: any, index: number) => (
-            <p key={index} className="text-[13px] text-gray-600">
-              {entry.name}: <span className="font-semibold text-gray-900">{entry.value}</span>
-            </p>
-          ))}
-        </div>
-      );
-    }
-    return null;
-  };
-
+export function TrendsChart({ data }: { data: { time: string; heartRate: number; spo2: number }[] }) {
   return (
-    <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100/80 flex flex-col h-full">
-      <div className="flex justify-between items-start mb-4">
-        <div>
-          <h2 className="text-[15px] font-semibold text-gray-800 mb-2">Unified Vital Trends</h2>
-          <div className="flex items-center gap-4 text-[13px] font-medium text-gray-600">
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-full bg-red-500"></div>
-              <span>Heart Rate</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-              <span>SpO₂</span>
-            </div>
+    <section className="surface flex flex-col">
+      <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+        <h2 className="surface-title">Recent Vital Trends</h2>
+        <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-brand/10 text-brand border border-brand/20">
+          CONTINUOUS STREAM
+        </span>
+      </div>
+      <p className="surface-description">Correlated resting heart rate and peripheral oxygen saturation trends.</p>
+      {data.length ? (
+        <>
+          <div className="chart-legend mb-4 mt-2">
+            <span className="flex items-center gap-1.5 font-semibold text-xs text-ink">
+              <span className="w-2.5 h-2.5 rounded-sm bg-[#2563eb]" />
+              Heart rate (bpm)
+            </span>
+            <span className="flex items-center gap-1.5 font-semibold text-xs text-slate-700">
+              <span className="w-2.5 h-2.5 rounded-sm bg-[#0ea5e9]" />
+              SpO₂ (%) · dashed
+            </span>
           </div>
-        </div>
-        
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-200 text-[13px] font-medium text-gray-700 cursor-pointer hover:bg-gray-50 transition-colors">
-          <span>{format(new Date(), 'MMM d, yyyy')}</span>
-          <ChevronDown className="w-4 h-4 text-gray-400" />
-        </div>
-      </div>
-      
-      <div className="flex-1 min-h-[220px] w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-            <XAxis dataKey="time" stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} dy={10} />
-            <YAxis stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} domain={['auto', 'auto']} />
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f3f4f6" />
-            <Tooltip content={<CustomTooltip />} />
-            <Line type="monotone" dataKey="heartRate" stroke="#ef4444" strokeWidth={2} dot={false} name="Heart Rate" />
-            <Line type="monotone" dataKey="spo2" stroke="#3b82f6" strokeWidth={2} dot={false} name="SpO₂" />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
+          <div className="chart-frame" role="img" aria-label="Area chart of heart rate (bpm) and SpO₂ (%) over recent readings">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={data} margin={{ top: 12, right: 4, left: -24, bottom: 8 }}>
+                <defs>
+                  <linearGradient id="dashboardHrGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#2563eb" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="#2563eb" stopOpacity={0.0} />
+                  </linearGradient>
+                  <linearGradient id="dashboardSpo2Grad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.18} />
+                    <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0.0} />
+                  </linearGradient>
+                </defs>
+                <XAxis
+                  dataKey="time"
+                  stroke="var(--color-muted)"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                  dy={8}
+                  minTickGap={32}
+                />
+                <YAxis
+                  yAxisId="heart"
+                  stroke="var(--color-muted)"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                  domain={['auto', 'auto']}
+                />
+                <YAxis
+                  yAxisId="oxygen"
+                  orientation="right"
+                  width={35}
+                  stroke="var(--color-muted)"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                  domain={['auto', 'auto']}
+                />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-line)" opacity={0.6} />
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: 12,
+                    border: '1px solid var(--color-line)',
+                    fontSize: 12,
+                    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+                    backdropFilter: 'blur(8px)',
+                    boxShadow: '0 8px 24px -4px rgba(15, 23, 42, 0.08)',
+                    padding: '8px 12px',
+                    fontWeight: 500,
+                  }}
+                />
+                <Area
+                  isAnimationActive={false}
+                  yAxisId="heart"
+                  type="monotone"
+                  dataKey="heartRate"
+                  stroke="#2563eb"
+                  strokeWidth={2.5}
+                  fillOpacity={1}
+                  fill="url(#dashboardHrGrad)"
+                  dot={false}
+                  name="Heart Rate"
+                />
+                <Area
+                  isAnimationActive={false}
+                  yAxisId="oxygen"
+                  type="monotone"
+                  dataKey="spo2"
+                  stroke="#0ea5e9"
+                  strokeDasharray="5 4"
+                  strokeWidth={2}
+                  fillOpacity={1}
+                  fill="url(#dashboardSpo2Grad)"
+                  dot={false}
+                  name="SpO₂"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </>
+      ) : (
+        <EmptyState
+          icon={ChartNoAxesCombined}
+          title="Your trends start here."
+          description="Recorded readings will build a picture of changes over time."
+        />
+      )}
+    </section>
   );
 }

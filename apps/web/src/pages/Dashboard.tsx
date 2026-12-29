@@ -1,87 +1,69 @@
+import { useState } from 'react';
 import { MetricRow } from '../components/MetricRow';
 import { TrendsChart } from '../components/TrendsChart';
-import { WellnessProgress, DeviceStatus, ActivityOverview } from '../components/BottomSection';
-import { useHealthStore } from '../store/useHealthStore';
-import { Search } from 'lucide-react';
+import { DeviceStatus } from '../components/BottomSection';
+
+import { useSensorPresentation } from '../store/useSensorPresentation';
+import { format } from 'date-fns';
+import { AlertTriangle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { currentSensorReadings, liveEquipment, readingSourceLabel } from '../services/equipment';
+import { ECGWaveform } from '../components/ECGWaveform';
+import { PageHeader } from '../components/PageHeader';
+
+function DashboardEcg() {
+  const [ecgExpanded, setEcgExpanded] = useState(false);
+  return (
+    <details className="surface dashboard-ecg" onToggle={event => setEcgExpanded(event.currentTarget.open)}>
+      <summary>ECG waveform</summary>
+      {ecgExpanded && <ECGWaveform />}
+    </details>
+  );
+}
 
 export function Dashboard() {
-  const { vitals, activity, alerts, device, insights, historicalVitals, historicalActivity, isConnected } = useHealthStore();
-
-  const chartData = historicalVitals ? [...historicalVitals].reverse() : [];
-  const activityData = historicalActivity ? [...historicalActivity].reverse() : [];
-
+  const { vitals, activity, alerts, device, historicalVitals, freshness, previewEnabled, previewFields } = useSensorPresentation();
+  const chartData = [...historicalVitals].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()).map(reading => ({
+    time: format(new Date(reading.timestamp), 'HH:mm'), heartRate: reading.heart_rate, spo2: reading.spo2,
+  }));
+  const criticalVitals: string[] = [];
+  const equipment=liveEquipment(device);
+  const current=currentSensorReadings(vitals??{},previewEnabled?null:equipment);
+  if (equipment || vitals && freshness.state === 'fresh') {
+    if (!previewFields.includes('heart_rate') && current.heart_rate != null && (current.heart_rate > 150 || current.heart_rate < 40)) criticalVitals.push(`Heart rate ${current.heart_rate} bpm`);
+    if (!previewFields.includes('spo2') && current.spo2 != null && current.spo2 < 88) criticalVitals.push(`SpO₂ ${current.spo2}%`);
+    if (!previewFields.includes('temperature') && !equipment && !current.fromEquipment && current.temperature != null && current.temperature > 39.5) criticalVitals.push(`Temperature ${current.temperature}°C`);
+  }
   return (
-    <div className="animate-fade-in max-w-[1600px] mx-auto space-y-4 lg:space-y-6 pb-12">
-      
-      {!vitals && !isConnected ? (
-        <div className="h-32 flex items-center justify-center bg-white rounded-2xl border border-gray-100/80 shadow-sm">
-            <p className="text-gray-400 font-medium">Loading live telemetry...</p>
-        </div>
-      ) : (
-        <MetricRow data={{ ...vitals, steps: activity?.steps }} />
-      )}
-      
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
-        <div className="lg:col-span-2 flex flex-col h-full min-h-[340px]">
-          {chartData.length > 0 ? (
-              <TrendsChart data={chartData} />
-          ) : (
-              <div className="flex-1 flex items-center justify-center bg-white rounded-2xl border border-gray-100/80 shadow-sm">
-                 <p className="text-gray-400 font-medium">No historical measurements yet.</p>
-              </div>
-          )}
-        </div>
-        
-        {/* AI Insights Card */}
-        <div className="lg:col-span-1 bg-white rounded-2xl p-5 border border-gray-100/80 shadow-sm flex flex-col">
-          <h3 className="text-[15px] font-semibold text-gray-800 mb-4">Curated AI Health Insights</h3>
-          
-          <div className="relative mb-4">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-            <input 
-              type="text" 
-              placeholder="Search" 
-              className="w-full pl-9 pr-3 py-2 bg-gray-50/50 border border-gray-100 rounded-xl text-[13px] focus:outline-none focus:bg-white transition-colors"
-            />
-          </div>
-
-          <div className="flex-1 space-y-3 overflow-y-auto">
-            {insights.length === 0 ? (
-              <div className="text-center text-gray-400 text-sm mt-8 font-medium">No insights available</div>
-            ) : (
-              insights.map((insight, idx) => (
-                <div key={idx} className="flex gap-3 text-[13px] text-gray-700 leading-snug">
-                  <span className="text-gray-300 mt-0.5">•</span>
-                  <span>{insight.detail}</span>
-                </div>
-              ))
-            )}
-            {/* Fallback to match mock exactly if API fails/empty */}
-            {insights.length === 0 && (
-              <>
-                <div className="flex gap-3 text-[13px] text-gray-700 leading-snug">
-                  <span className="text-gray-300 mt-0.5">•</span>
-                  <span>Current vital metrics are within optimal ranges.</span>
-                </div>
-                <div className="flex gap-3 text-[13px] text-gray-700 leading-snug">
-                  <span className="text-gray-300 mt-0.5">•</span>
-                  <span>Wind-down routines like 10 mins of reading can improve sleep quality.</span>
-                </div>
-                <div className="flex gap-3 text-[13px] text-gray-700 leading-snug">
-                  <span className="text-gray-300 mt-0.5">•</span>
-                  <span>Check recent high heart rate alert for details.</span>
-                </div>
-              </>
-            )}
+    <div className="page-stack dashboard-page">
+      <PageHeader title="Dashboard" />
+      {criticalVitals.length > 0 && <div role="alert" aria-live="assertive" className="flex items-start gap-3 rounded-xl border border-critical bg-critical-bg px-5 py-4 text-critical">
+        <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+        <div><p className="font-semibold text-sm">Critical reading{criticalVitals.length > 1 ? 's' : ''} detected</p>
+          <p className="text-sm mt-1">
+            {criticalVitals.join(', ')} — review now and{' '}
+            <Link to="/emergency" className="underline font-semibold hover:opacity-80">
+              contact your doctor or find a nearby emergency room
+            </Link>{' '}
+            if this persists.
+          </p></div>
+      </div>}
+      <section aria-label="Latest readings" className="space-y-4">
+        <div className="section-heading">
+          <h2>Latest snapshot</h2>
+          <div className="flex items-center gap-2.5">
+            <span className="status-chip">
+              {previewEnabled ? 'Demo mode: includes simulated data' : readingSourceLabel(vitals?.source || device?.source)}
+            </span>
           </div>
         </div>
-      </div>
-      
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
-        <WellnessProgress />
-        <ActivityOverview data={activityData} />
+        <MetricRow data={{ ...vitals, steps: activity?.steps }} equipment={previewEnabled?null:equipment} previewFields={previewFields} />
+      </section>
+      <div className="dashboard-main">
+        <div>{previewEnabled && historicalVitals.some(row=>row.source==='DisplayPreview') && <p className="text-xs text-muted mb-2">Preview history: generated values</p>}<TrendsChart data={chartData} /></div>
         <DeviceStatus alerts={alerts} device={device} />
       </div>
+      {(device?.active || previewEnabled) && <DashboardEcg />}
     </div>
   );
 }
