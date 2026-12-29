@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ECGBatch, ECGStream } from '../../../../shared/types/ecg';
 import { apiJson } from '../services/api';
-import { ecgCSV, ecgPath, ecgPoints, mergeECG } from '../services/ecg';
+import { ECG_WINDOW_MS, ecgCSV, ecgPath, ecgPoints, ecgRange, latestECGSampleTime, mergeECG } from '../services/ecg';
 
-export function RecordedECG({ device, connected }: { device: string; connected: boolean }) {
+const SIMULATOR_BUFFER_MS = 1800;
+
+export function RecordedECG({ device, connected, simulator }: { device: string; connected: boolean; simulator: boolean }) {
   const [batches, setBatches] = useState<ECGBatch[]>([]);
   const [error, setError] = useState('');
   const [paused, setPaused] = useState(false);
   const [now, setNow] = useState(Date.now);
+  const [playbackNow, setPlaybackNow] = useState(Date.now);
 
   useEffect(() => {
     if (paused) return;
@@ -45,7 +48,7 @@ export function RecordedECG({ device, connected }: { device: string; connected: 
       }
     };
     void update();
-    const timer = window.setInterval(() => void update(), 1000);
+    const timer = window.setInterval(() => void update(), simulator ? 350 : 1000);
     const wake = () => void update();
     document.addEventListener('visibilitychange', wake);
     return () => {
@@ -53,12 +56,39 @@ export function RecordedECG({ device, connected }: { device: string; connected: 
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', wake);
     };
-  }, [device, paused]);
+  }, [device, paused, simulator]);
 
-  const points = ecgPoints(batches, now);
-  const path = ecgPath(points, now);
+  const latest = latestECGSampleTime(batches, now);
+  useEffect(() => {
+    if (!simulator || paused || latest === null) return;
+    const finish = latest + SIMULATOR_BUFFER_MS;
+    let previousFrame = -Infinity;
+    let frame: number;
+    const advance = (timestamp: number) => {
+      const currentTime = Date.now();
+      if (timestamp - previousFrame >= 1000 / 30 || currentTime >= finish) {
+        setPlaybackNow(currentTime);
+        previousFrame = timestamp;
+      }
+      if (currentTime < finish) frame = requestAnimationFrame(advance);
+    };
+    frame = requestAnimationFrame(advance);
+    return () => cancelAnimationFrame(frame);
+  }, [latest, paused, simulator]);
+
+  const windowEnd = latest === null ? now : simulator ? Math.min(latest, playbackNow - SIMULATOR_BUFFER_MS) : latest;
+  const bufferedPoints = useMemo(() => latest === null ? [] : ecgPoints(
+    batches, latest, ECG_WINDOW_MS + (simulator ? SIMULATOR_BUFFER_MS : 0)
+  ), [batches, latest, simulator]);
+  const points = bufferedPoints.filter(point => point.time >= windowEnd - ECG_WINDOW_MS && point.time <= windowEnd);
+  const range = ecgRange(points);
+  const windowStart = points[0]?.time ?? windowEnd;
+  const durationSeconds = (windowEnd - windowStart) / 1000;
+  const durationLabel = durationSeconds.toLocaleString(undefined, { maximumFractionDigits: 3 });
+  const path = ecgPath(points, windowEnd, range, simulator ? windowEnd - ECG_WINDOW_MS : windowStart);
+  const stale = latest !== null && (!connected || now - latest > ECG_WINDOW_MS);
   const clipped = points.filter((point) => !point.leads && (point.raw <= 5 || point.raw >= 4090)).length;
-  const hasTrace = connected && Boolean(path.trim());
+  const hasTrace = path.includes('L');
 
   const download = () => {
     const url = URL.createObjectURL(new Blob([ecgCSV(points)], { type: 'text/csv;charset=utf-8;' }));
@@ -75,10 +105,14 @@ export function RecordedECG({ device, connected }: { device: string; connected: 
         <p className="text-xs text-slate-300 font-mono">
           {paused
             ? 'Paused display'
+            : stale
+            ? 'Last recorded window · waiting for new samples'
             : hasTrace
-            ? 'Recorded ADC samples'
+            ? 'Receiving samples'
+            : points.length && points.every(point => point.leads)
+            ? 'Sensor reports leads off'
             : 'Waiting for fresh waveform samples'}{' '}
-          · Raw input, rhythm unclassified
+          · {simulator ? 'Simulated samples' : 'Raw input, rhythm unclassified'}
         </p>
         {points.length > 0 && (
           <div className="flex flex-wrap gap-2">
@@ -105,14 +139,14 @@ export function RecordedECG({ device, connected }: { device: string; connected: 
 
       {hasTrace && (
         <>
-          <div className="text-xs text-slate-400 font-mono">4095 ADC counts</div>
+          <div className="text-xs text-slate-400 font-mono">{durationLabel} s of samples · {range[0]}–{range[1]} ADC counts</div>
           <div className="rounded-xl overflow-hidden border border-white/10 bg-[#060B14]">
             <svg
               viewBox="0 0 720 180"
               preserveAspectRatio="none"
               className="w-full h-44"
               role="img"
-              aria-label="Recorded raw ECG input, 0 to 4095 ADC counts over the last four seconds. Gaps show missing samples or lead-off."
+              aria-label={simulator ? 'Recorded simulated ECG samples' : 'Recorded raw ECG input. Gaps show missing samples or lead-off.'}
             >
               <defs>
                 <pattern id="rec-ecg-grid-dark" width="24" height="24" patternUnits="userSpaceOnUse">
@@ -125,11 +159,11 @@ export function RecordedECG({ device, connected }: { device: string; connected: 
             </svg>
           </div>
           <div className="text-xs text-slate-400 font-mono flex flex-wrap justify-between gap-2">
-            <span>0 ADC · −4 seconds</span><span>Latest</span>
+            <span>First sample</span><span>Last sample</span>
           </div>
           <p className="text-xs text-slate-400 leading-relaxed font-mono">
             {points.length} loaded samples · {clipped} clipped while leads attached. Last sample:{' '}
-            {new Date(points.at(-1)!.time).toLocaleTimeString()}. Raw sensor input with gaps preserved.
+            {new Date(points.at(-1)!.time).toLocaleTimeString()}. Gaps preserve missing samples and lead-off periods.
           </p>
         </>
       )}

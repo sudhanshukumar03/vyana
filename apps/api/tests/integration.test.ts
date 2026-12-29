@@ -210,28 +210,31 @@ describeDatabase('Owned API integration against disposable PostgreSQL',()=>{
     await api().post('/api/v1/auth/verify').send({token:verificationToken}).expect(200);
     await api().post('/api/v1/auth/verify').send({token:verificationToken}).expect(400);
   });
-  // NOTE: this block must run before the device-credential revocation test below,
-  // because /admin/simulate/seed operates on whatever device is active at that moment.
-  it('keeps simulated readings isolated behind explicit device selection',async()=>{
-    await api().post('/api/v1/admin/simulate').set(auth(alice)).send({
-      heart_rate:88, spo2:97, temperature:37.1, ecg_status:'Normal', generate_ecg_batch:true, source:'BackOffice_Simulator',
-    }).expect(200);
-    // Simulation must not disturb the active physical device (deviceId).
-    const after=(await api().get('/api/v1/health/summary').set(auth(alice))).body;
-    expect(after.device?.id).toBe(deviceId);
-    const physicalRow=(await pool.query('SELECT active FROM devices WHERE id=$1',[deviceId])).rows[0];
-    expect(physicalRow.active).toBe(true);
+  it('does not serve the retired simulator or pairing endpoints',async()=>{
+    for(const route of ['/admin/simulate/status','/system/network'])
+      await api().get(`/api/v1${route}`).set(auth(alice)).expect(404);
+    for(const route of ['/admin/simulate','/admin/simulate/seed','/admin/simulate/report'])
+      await api().post(`/api/v1${route}`).set(auth(alice)).send({}).expect(404);
   });
-  it('exposes seeded simulation history for the simulator device without activating it',async()=>{
-    await api().post('/api/v1/admin/simulate/seed').set(auth(alice)).send({
-      hours:6, heart_rate:74, spo2:98, temperature:36.6,
-    }).expect(200);
-    // Find the sim device belonging to this user (owned by whoever /admin/simulate/seed targeted).
-    const simDevice=(await pool.query("SELECT id FROM devices WHERE source='BackOffice_Simulator' ORDER BY id DESC LIMIT 1")).rows[0];
-    expect(simDevice).toBeDefined();
-    const simVitals=(await pool.query(
-      "SELECT source FROM vitals WHERE device_id=$1 ORDER BY observed_at DESC LIMIT 1",[simDevice.id])).rows[0];
-    expect(simVitals.source).toBe('BackOffice_Simulator');
+  it('keeps retired simulator vitals in history without treating them as current readings',async()=>{
+    const retired=(await api().post('/api/v1/devices').set(auth(alice)).send({name:'Retired simulator fixture'}).expect(201)).body;
+    const owner=Number(jwt.decode(alice)!.sub);
+    await pool.query(`INSERT INTO vitals(user_id,device_id,session_id,sequence,observed_at,heart_rate,spo2,temperature,ecg_status,source)
+      VALUES($1,$2,$3,1,$4,160,85,36.6,'Normal','BackOffice_Simulator')`,[owner,retired.id,randomUUID(),new Date(Date.now()-1000).toISOString()]);
+    await api().post(`/api/v1/devices/${retired.id}/activate`).set(auth(alice)).expect(200);
+    try {
+      const history=(await api().get('/api/v1/vitals/trends').set(auth(alice)).expect(200)).body;
+      expect(history).toMatchObject([{source:'BackOffice_Simulator',heart_rate:160}]);
+      const current=(await api().get('/api/v1/health/summary').set(auth(alice)).expect(200)).body;
+      expect(current).toMatchObject({vitals:null,wellness_score:null,freshness:{state:'missing'}});
+      expect(current.insights).toEqual([expect.objectContaining({title:'Insufficient current data'})]);
+      await pool.query(`INSERT INTO vitals(user_id,device_id,session_id,sequence,observed_at,heart_rate,spo2,temperature,ecg_status,source)
+        VALUES($1,$2,$3,1,$4,72,98,36.6,'Normal','ESP32_MAX30102_DS18B20_AD8232')`,[owner,retired.id,randomUUID(),new Date().toISOString()]);
+      const measured=(await api().get('/api/v1/health/summary').set(auth(alice)).expect(200)).body;
+      expect(measured).toMatchObject({vitals:{heart_rate:72},wellness_assessment:{samples:1,average_heart_rate:72}});
+    } finally {
+      await api().post(`/api/v1/devices/${deviceId}/activate`).set(auth(alice)).expect(200);
+    }
   });
   it('revokes device credentials and refresh sessions even during an expired-token logout race',async()=>{
     await api().delete(`/api/v1/devices/${deviceId}`).set(auth(alice)).expect(200);

@@ -7,7 +7,6 @@ import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import { Pool } from 'pg';
 import http from 'http';
-import os from 'os';
 import { Server } from 'socket.io';
 import axios from 'axios';
 import { randomUUID } from 'crypto';
@@ -24,7 +23,6 @@ import {buildSosReport} from './sos-report';
 import {googleHealthIntegration} from './google-health';
 import {healthReview,reviewAge} from './health-review';
 import {googleCalendarDay} from './google-health';
-import {simulateVitalsSchema,simulateTelemetry,seedHistoricalTelemetry,produceSimulationReport} from './admin-simulation';
 
 export function isAllowedOrigin(origin: string | undefined, configuredOrigin: string, production: boolean): boolean {
   if (!origin) return true;
@@ -155,10 +153,7 @@ export function createApplication(pool: Pool, config: Config) {
     res.json(await ingest(pool,res.locals.device,kind,input,config.staleSeconds,broadcast));
   }));
   app.get('/api/v1/integrations/google-health/callback',googleHealth.callback);
-  app.use('/api/v1', (req, res, next) => {
-    if (!config.production && req.path === '/system/network' && req.method === 'GET') return next();
-    auth.userMiddleware(req, res, next);
-  });
+  app.use('/api/v1',auth.userMiddleware);
   app.get('/api/v1/ecg/stream',asyncRoute(async(req,res)=>res.json(await ecg.read(Number(res.locals.user.id),req.query))));
   app.use('/api/v1/integrations/google-health',googleHealth.router);
   app.use('/api/v1/locations',locationRoutes(config.locationProviders));
@@ -288,77 +283,6 @@ export function createApplication(pool: Pool, config: Config) {
     if(!rows[0]) throw new HttpError(404,'Alert not found');broadcast(userId(res),'new_alert',rows[0]);res.json(rows[0]);
   }));
 
-  // Back-office operations & hardware telemetry simulation
-  app.use('/api/v1/admin/simulate',(_req,res,next)=>{
-    if(config.production)return next(new HttpError(403,'Simulation tools are available only outside production'));
-    next();
-  });
-
-  function getLocalIp(): string {
-    const nets = os.networkInterfaces();
-    let candidate = '';
-    for (const [name, interfaces] of Object.entries(nets)) {
-      if (!interfaces) continue;
-      for (const net of interfaces) {
-        if (net.family === 'IPv4' && !net.internal) {
-          const isVirtual = /virtual|wsl|hyper-v|loopback/i.test(name);
-          if (!isVirtual) {
-            return net.address;
-          }
-          if (!candidate) candidate = net.address;
-        }
-      }
-    }
-    return candidate || 'localhost';
-  }
-
-  app.get('/api/v1/system/network', (_req, res) => {
-    res.json({ ip: getLocalIp() });
-  });
-
-  app.get('/api/v1/admin/simulate/status', asyncRoute(async (_req, res) => {
-    const targetUserId = userId(res);
-    const data = await summary(pool, targetUserId, config.staleSeconds);
-    const recent = (await pool.query(
-      "SELECT id, observed_at, heart_rate, spo2, temperature, ecg_status, source FROM vitals WHERE user_id=$1 AND source='BackOffice_Simulator' ORDER BY observed_at DESC, id DESC LIMIT 15",
-      [targetUserId]
-    )).rows;
-    res.json({
-      device: data.device,
-      vitals: data.vitals,
-      wellness_score: data.wellness_score,
-      freshness: data.freshness,
-      recent,
-      alerts_count: data.alerts.length,
-      network_ip: getLocalIp(),
-    });
-  }));
-
-  app.post('/api/v1/admin/simulate', asyncRoute(async (req, res) => {
-    const targetUserId = userId(res);
-    const input = simulateVitalsSchema.parse(req.body);
-    const result = await simulateTelemetry(pool, targetUserId, input, config.staleSeconds, broadcast);
-    res.json(result);
-  }));
-
-  app.post('/api/v1/admin/simulate/seed', asyncRoute(async (req, res) => {
-    const targetUserId = userId(res);
-    const { hours, heart_rate, spo2, temperature, activate } = z.object({
-      hours: z.number().min(1).max(72).default(12),
-      heart_rate: z.number().int().min(30).max(220).default(74),
-      spo2: z.number().min(70).max(100).default(98),
-      temperature: z.number().min(34).max(42).default(36.6),
-      activate: z.boolean().default(false),
-    }).strict().parse(req.body || {});
-    const result = await seedHistoricalTelemetry(pool, targetUserId, hours, heart_rate, spo2, temperature, config.staleSeconds, broadcast, activate);
-    res.json(result);
-  }));
-
-  app.post('/api/v1/admin/simulate/report', asyncRoute(async (_req, res) => {
-    const targetUserId = userId(res);
-    const report = await produceSimulationReport(pool, targetUserId, reports);
-    res.status(201).json(report);
-  }));
   const aiLimit=rateLimit({windowMs:60000,limit:12,keyGenerator:(_req,res)=>String(userId(res)),
     standardHeaders:'draft-8',legacyHeaders:false,message:{error:'AI request limit reached. Retry in a minute.'}});
   let activeAI=0;

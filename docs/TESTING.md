@@ -32,7 +32,7 @@ For JS checks in Linux, build `docker build -f scripts/Dockerfile.verify -t heal
 
 API tests verify owner-derived report context, omitted identifying profile fields and fallback on invalid responses. Frontend/browser tests cover Unicode history budgets, upload boundaries, source labels, structured text rendering without HTML execution, cancellation, duplicate submission, responsive layouts and logout cancellation.
 
-`ai/tests/test_documents.py` exercises real image/PDF parsing, including transparent/blank images, blank text/scanned PDFs, encrypted/corrupt files, pixel/page limits, parser capacity, timeouts and cleanup failures. Critical chat/insights never ask a model to turn project thresholds into physical symptoms. Extended live cases cover document instruction injection, a different identity/future date, forged history, Hindi explanation, unrelated receipts and unreadable files. Initial failures involving a blank-image hallucination and simulator-derived symptom claims are recorded in the [AI evidence](audit/ai-implementation-2026-10-25.json).
+`ai/tests/test_documents.py` exercises real image/PDF parsing, including transparent/blank images, blank text/scanned PDFs, encrypted/corrupt files, pixel/page limits, parser capacity, timeouts and cleanup failures. Critical chat/insights never ask a model to turn project thresholds into physical symptoms. Extended live cases cover document instruction injection, a different identity/future date, forged history, Hindi explanation, unrelated receipts and unreadable files.
 
 Browser checks also verify keyboard scrolling through a long conversation, atomic completion/error status, focus recovery from Stop and accurate status when no report review was possible. These follow [W3C status-message guidance](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html); automated markup/focus checks do not replace listening with a real screen reader.
 
@@ -61,10 +61,23 @@ Initialize a separate native PostgreSQL cluster under ignored `.audit-runtime/na
 
 Python-spawning runners accept `VERIFY_PYTHON`. Local defaults reference the Windows verification environment; choose your installed interpreter. Proxy/failure runners have their own topology requirements: inspect their configuration before running them.
 
-Outputs and synthetic backups go into ignored `artifacts/`; scratch databases/toolchains stay in `.audit-runtime/`. Run heavy builds/load sequentially on constrained machines. Preserve existing user volumes and unrelated containers.
+Before running these verification scripts, create their ignored output directory from the repository root:
+
+```sh
+node -e "require('node:fs').mkdirSync('artifacts', { recursive: true })"
+```
+
+Verification outputs and synthetic backups go into `artifacts/`. Scratch databases and toolchains stay in `.audit-runtime/`. Run heavy builds and load checks sequentially on constrained machines. Preserve existing user volumes and unrelated containers.
 
 ## CI and external checks
 
 [GitHub CI](../.github/workflows/ci.yml) defines software/PostgreSQL/browser, firmware and digest-pinned secret-scan jobs. A local pass does not mean hosted CI has run.
 
-See [hardware](../hardware/README.md) for firmware commands. Record live-provider, physical-board, screen-reader and external-HTTPS results separately in [the ledger](audit/STATUS.md).
+See [hardware](../hardware/README.md) for firmware commands.
+
+## Manual verification
+
+- Check the physical ESP32 with the intended sensors, including clock, sensor removal, queues, reconnect, reboot and sustained operation.
+- Verify live Google Health imports with a real account and have a qualified reviewer assess the AI's behavior and clinical boundaries.
+- Test an actual screen reader, focus restoration and mobile navigation.
+- Verify the target deployment's hostname and certificate, private routing, secure cookies and browser/API/socket connectivity from a second computer.

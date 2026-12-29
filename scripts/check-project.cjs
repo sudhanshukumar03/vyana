@@ -1,4 +1,4 @@
-// Validate documentation, audit traceability, source/asset references and text encoding.
+// Validate documentation, source and asset references, and text encoding.
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -16,7 +16,7 @@ function checkEncoding(file, text) {
   const damaged = /\uFFFD|\u00c3[\u0080-\u00ff\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192\u2000-\u20ff]|\u00e2[\u0080-\u00bf\u2000-\u20ff]|\u00f0\u0178|\u00c2[\u0080-\u00bf]/;
   if (damaged.test(text)) failures.push(`${relative(file)}: damaged text encoding`);
 }
-const documents = ['README.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'hardware/README.md']
+const documents = ['README.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'hardware/README.md', 'hardware/CONNECT_ESP32.md']
   .map(absolute).concat(walk(absolute('docs')).filter(file => file.endsWith('.md')));
 const withoutFences = text => text.replace(/^```[^\n]*\n[\s\S]*?^```\s*$/gm, '');
 const headingCache = new Map();
@@ -54,18 +54,6 @@ for (const file of documents) {
     }
   }
 }
-const ids = [...Array.from({length: 36}, (_, i) => `F${String(i + 1).padStart(2, '0')}`),
-  ...Array.from({length: 11}, (_, i) => `A${String(i + 1).padStart(2, '0')}`)];
-for (const file of ['docs/audit/2026-10-24.md', 'docs/audit/STATUS.md']) {
-  const text = fs.readFileSync(absolute(file), 'utf8');
-  for (const id of ids) if (!new RegExp(`^\\| ${id} \\|`, 'm').test(text)) failures.push(`${file}: missing finding ${id}`);
-}
-const plan = fs.readFileSync(absolute('docs/audit/PLAN.md'), 'utf8');
-for (let i = 1; i <= 22; i++) {
-  const id = `R${String(i).padStart(2, '0')}`;
-  if (!new RegExp(`^\\| ${id} \\|`, 'm').test(plan)) failures.push(`Remediation plan: missing ${id}`);
-}
-
 const sources = ['apps/web/src', 'apps/api/src', 'shared'].flatMap(directory => walk(absolute(directory)))
   .filter(file => /\.(?:ts|tsx)$/.test(file));
 const edges = new Map();
@@ -123,4 +111,4 @@ for (const file of assets) {
 if (failures.length) {
   console.error(failures.join('\n'));
   process.exitCode = 1;
-} else console.log(`Project references passed: ${documents.length} documents, ${links} local links, 47 audit IDs, 22 regression cases, ${sources.length} source modules, ${assets.length} public image asset(s).`);
+} else console.log(`Project references passed: ${documents.length} documents, ${links} local links, ${sources.length} source modules, ${assets.length} public image asset(s).`);

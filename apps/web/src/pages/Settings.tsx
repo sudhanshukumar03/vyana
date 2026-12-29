@@ -1,19 +1,13 @@
 import {DeviceManagement} from '../components/DeviceManagement';
 import { useState } from 'react';
 import { Wifi } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { useHealthStore } from '../store/useHealthStore';
-import { isUserAdminOrDev, useIsAdminOrDev, useAdminAccessStore } from '../store/useAdminAccess';
 import {SosSettings} from '../components/SosSettings';
 import './settings.css';
 
 export default function Settings() {
-  const { isConnected, isSocketConnected, freshness, user } = useHealthStore();
-  const isAdminOrDev = useIsAdminOrDev();
-  const { toggleDevTools } = useAdminAccessStore();
-
-  const isEmailAdmin = isUserAdminOrDev(user?.email);
+  const { isConnected, isSocketConnected, freshness } = useHealthStore();
 
   const [savedNotice,setSavedNotice]=useState(false);
 
@@ -71,23 +65,6 @@ export default function Settings() {
           <button type="button" onClick={handleExportData} className="ui-button secondary">Export loaded snapshot</button>
         </div>
         {savedNotice && <p role="status" className="mt-3 text-sm text-success">Loaded snapshot downloaded.</p>}
-      </section>
-
-      <section className="surface" aria-labelledby="test-tools-title">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 id="test-tools-title" className="surface-title">Hardware test tools</h2>
-            <p className="surface-description">Simulate sensor readings and generate test reports.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {isAdminOrDev && <Link to="/admin" className="ui-button secondary">Open Back-Office</Link>}
-            {!isEmailAdmin && (
-              <button type="button" onClick={toggleDevTools} className="ui-button secondary">
-                {isAdminOrDev ? 'Hide test tools' : 'Enable Test Tools'}
-              </button>
-            )}
-          </div>
-        </div>
       </section>
     </div>
   );

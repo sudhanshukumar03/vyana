@@ -81,7 +81,7 @@ export function fallbackInsights(vitals: Record<string,unknown> | null, fresh: b
 
 export async function summary(pool: Pool, userId: number, staleSeconds: number) {
   const [v,d,al,p,cloud] = await Promise.all([
-    pool.query(`SELECT v.* FROM vitals v WHERE v.user_id=$1
+    pool.query(`SELECT v.* FROM vitals v WHERE v.user_id=$1 AND v.source<>'BackOffice_Simulator'
       AND v.device_id=(SELECT id FROM devices WHERE user_id=$1 AND active AND revoked_at IS NULL)
       ORDER BY v.observed_at DESC,v.id DESC LIMIT 1`,[userId]),
     pool.query('SELECT id,device_name,connected,battery,last_seen,source,active,equipment FROM devices WHERE user_id=$1 AND revoked_at IS NULL ORDER BY active DESC,last_seen DESC NULLS LAST LIMIT 1',[userId]),
@@ -102,7 +102,7 @@ export async function summary(pool: Pool, userId: number, staleSeconds: number) 
   if(fresh && vitals.ecg_status==='Normal') {
     const {rows:[values]}=await pool.query(`SELECT COUNT(*)::int AS samples,AVG(heart_rate)::float AS hr,AVG(spo2)::float AS spo2,
       MIN(temperature)::float AS min_temp,MAX(temperature)::float AS max_temp FROM vitals
-      WHERE user_id=$1 AND device_id=$2 AND observed_at>=$3::timestamptz-INTERVAL '24 hours'
+      WHERE user_id=$1 AND device_id=$2 AND source<>'BackOffice_Simulator' AND observed_at>=$3::timestamptz-INTERVAL '24 hours'
       AND (observed_at,id)<=($3::timestamptz,$4)`,[userId,vitals.device_id,vitals.observed_at,vitals.id]);
     assessment={status:'no_baseline'};
     if(values.samples>0) {

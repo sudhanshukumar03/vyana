@@ -105,6 +105,8 @@ test('account and emergency controls stay in view on short screens',async({page}
   await account.getByRole('link',{name:'Settings',exact:true}).click();
   await expect(page.getByRole('dialog',{name:'Main navigation'})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Hardware test tools',exact:true})).toHaveCount(0);
+  await expect(desktop.locator('a[href="/admin"]')).toHaveCount(0);
 });
 
 test('notifications fit short windows and restore keyboard focus on Escape',async({page})=>{

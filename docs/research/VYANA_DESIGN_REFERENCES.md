@@ -58,4 +58,4 @@ Motion: the primary moment is opening mobile navigation (240 ms transform/opacit
 
 ## Verification
 
-Results and final screenshots are recorded after the full checks in the [30 October software audit](../audit/required-software-2026-10-30.md). Browser fixtures contain synthetic records and must not be represented as the owner's measured health information. Hardware quality, external notification receipt and clinical validation remain separate from software checks.
+Browser fixtures contain synthetic records and must not be represented as the owner's measured health information. Verify hardware quality, external notification receipt and clinical behavior separately from software checks.

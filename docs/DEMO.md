@@ -11,6 +11,6 @@ Use the current local app at **http://localhost:5173**. Keep the laptop, databas
 7. Review a harmless synthetic report in a separate demo account. Show saved review source/status and original download; unavailable AI must remain unreviewed. Chat follow-ups do not include the report.
 8. Show SOS settings and the in-app event flow in a separate test account. Sending real notifications needs separately authorized recipient testing and configured/enabled delivery. The app does not dispatch emergency services.
 9. Keep demonstrations identified. The session-only **Enable simulated demo** control illustrates vitals/ECG, never steps or walking distance, and resets on reload. Default operation remains live-only. Recorded reference datasets are separate from live hardware and SOS.
-10. Close private configuration/credential windows, confirm the correct account/device, and keep [the remaining-work record](audit/required-software-2026-10-30.md) available for feature limits.
+10. Close private configuration and credential windows, confirm the correct account and device, and keep [the feature guide](FEATURES.md) available for feature limits.
 
 Use [testing](TESTING.md) for repeatable checks and [operations](OPERATIONS.md) for recovery/backups. Manual screen-reader use, broader qualified AI review, real Google import and physical signal quality cannot be established by automated tests alone.

@@ -12,7 +12,7 @@ The default PlatformIO environment is `esp32dev`, the full Vyana firmware using 
 | DS18B20 | Local probe temperature (degrees C), presence and validity | Real, asynchronous conversion |
 | AD8232 | Raw ECG ADC, approximate millivolts, lead status, sample/min/max/clipping counts | Real signal acquisition; rhythm remains unclassified |
 
-USB upload and local Wi-Fi/API delivery were verified on an ESP32-D0WD board. The [live sensor check](../docs/audit/esp32-live-sensors-2026-10-27.md) confirmed a DS18B20 reading near 25 C in Vyana. AD8232 ADC/status reached Vyana, but a usable ECG is unverified. MAX30102 later produced raw optical reports in an isolated test, with intermittent failures in other captures; reliable HR/SpO2 remains unverified. The [MAX-only audit](../docs/audit/max30102-only-check-2026-10-27.md) records those observations. The subsequent [code fixes](../docs/audit/max30102-code-fixes-2026-10-27.md) have local test/build validation only and require a separate board test.
+USB upload and local Wi-Fi/API delivery were verified on an ESP32-D0WD board. Vyana received a DS18B20 reading near 25 C and AD8232 ADC/status data. A usable ECG and reliable MAX30102 HR/SpO2 still require board verification.
 
 ## Configure, build and upload
 
@@ -96,8 +96,7 @@ driver with OUT on GPIO34, LO+ on GPIO35 and LO− on GPIO32. It emits raw `ECG,
 CSV samples plus a JSON summary every second, including both lead pins, all-sample
 clipping counts and maximum sample gap. Millivolts use a separate ADC conversion.
 `Unknown` means unclassified, not a normal rhythm; changing ADC counts alone do
-not establish an ECG. The [28 October check](../docs/audit/ad8232-only-check-2026-10-28.md)
-records the observed baseline. The normal default remains `esp32dev`.
+not establish an ECG. The normal default remains `esp32dev`.
 
 For standalone wireless AD8232 acquisition, use `ad8232_wifi_bench`:
 
@@ -128,8 +127,7 @@ disconnect computer USB and use standalone battery power that is not charging
 before attaching electrodes; inspect readings wirelessly. The viewer shows raw
 input, clipping and unclassified lead state, without a generated ECG or BPM.
 
-The [wireless check](../docs/audit/ad8232-only-check-2026-10-28.md) records the
-observed rates and signal limitations. Buffer ordering, pagination, overflow
+Buffer ordering, pagination, overflow
 and reset checks run with `pio test --project-dir hardware/esp32 -e native -f test_ad_bench`.
 
 Build the MAX30102-only program without changing the board:
@@ -147,11 +145,11 @@ pio device monitor --port COM3 --baud 115200
 
 This bench excludes Wi-Fi, private `config.h`, API credentials and other sensor drivers. It uses the checked acquisition driver and local calculation algorithm at a fixed 100 kHz throughout the run; it does not change clocks after 15 seconds. One JSON report per second contains raw red/IR, window sample count, initialization/recovery diagnostics and independently validated calculated BPM/SpO2. Unavailable, stale or invalid results remain null. Raw changing voltage/light counts are not calculated vital measurements. It needs no temperature sensor. The default full `esp32dev` build excludes bench sources and remains the target for all-sensor Vyana operation. Keep electrodes off the body during USB programming/testing.
 
-The standalone report also exposes cached FIFO pointers, accepted/discarded frame counts, overflow events and gap resets without adding extra I2C reads to the acquisition loop. A separate explicit `max30102_verify` environment inspects device registers and performs a 15-second-per-phase rollover off/on/off raw-frame comparison. It is a temporary diagnostic, not a vital-measurement program or the normal default. See the [verified overflow-loop fix](../docs/audit/max30102-overflow-loop-2026-10-27.md) for the physical evidence.
+The standalone report also exposes cached FIFO pointers, accepted/discarded frame counts, overflow events and gap resets without adding extra I2C reads to the acquisition loop. The `max30102_verify` diagnostic environment inspects device registers and performs a 15-second-per-phase rollover off/on/off raw-frame comparison.
 
-`max30102_bus_diag` runs the same MAX bench with Arduino controller-error logging enabled. The [I2C dropout investigation](../docs/audit/max30102-i2c-dropout-2026-10-27.md) records error 259, bounded polling/controller recovery, hardware captures and their limits.
+`max30102_bus_diag` runs the same MAX bench with Arduino controller-error logging enabled.
 
-The [hardware review](../docs/audit/hardware-review-2026-10-27.md) records the findings and checks from 27 October 2026. The expanded suites exercise acquisition faults/recovery, synthetic optical windows, time rollover, step/rest timing, ECG serial output, actual firmware JSON/queue behavior, source separation and startup failures. Native tests use fake hardware/RTOS interfaces; they do not execute the ESP32 scheduler, ADC, Wi-Fi or a real sensor.
+The native suites use simulated hardware and RTOS interfaces to exercise acquisition faults and recovery, synthetic optical windows, time rollover, step/rest timing, ECG serial output, firmware JSON and queue behavior, source separation and startup failures.
 
 To capture actual firmware payloads for validation against the current strict API schemas, use Node 24.22.1+ (within 24.x) with the installed project dependencies:
 
@@ -164,6 +162,6 @@ node hardware/esp32/test/verify_api_payloads.mjs artifacts/firmware-payloads.jso
 
 On Linux, after installing the pinned native test libraries, run `sh test/run_sanitizers.sh` from `hardware/esp32` using a compiler with AddressSanitizer and UndefinedBehaviorSanitizer. The native suites compile optional ECG streaming as enabled; the normal board build defaults it off. Configuration overrides outside the documented ranges fail at compilation.
 
-Before recording sensor results, test sensor presence/absence, finger removal and stable-contact recovery, temperature changes after conversion, lead removal and ADC clipping using an appropriate signal source. Check the published sources and activity counters. Then exercise Wi-Fi disconnect beyond buffer capacity, reconnect/deduplicated replay, 400/401/429/500 responses, reboot and historical replay. Record actual board/revision, power, duration, heap, retries/drops and UI results in [the audit ledger](../docs/audit/STATUS.md). Real sensor operation, long-duration stability and external HTTPS remain unverified.
+Before recording sensor results, test sensor presence/absence, finger removal and stable-contact recovery, temperature changes after conversion, lead removal and ADC clipping using an appropriate signal source. Check the published sources and activity counters. Then exercise Wi-Fi disconnect beyond buffer capacity, reconnect/deduplicated replay, 400/401/429/500 responses, reboot and historical replay. Record the board revision, power source, duration, heap, retry and drop counts, and UI results. Real sensor operation, long-duration stability and external HTTPS remain unverified.
 
 Implementation references: [SparkFun SpO2 example](https://github.com/sparkfun/SparkFun_MAX3010x_Sensor_Library/blob/master/examples/Example8_SPO2/Example8_SPO2.ino), [bundled algorithm](https://github.com/sparkfun/SparkFun_MAX3010x_Sensor_Library/blob/master/src/spo2_algorithm.h), [Espressif ADC API](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/adc.html).

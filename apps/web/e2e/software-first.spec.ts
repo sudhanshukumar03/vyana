@@ -132,7 +132,7 @@ test('raw ECG batches update without reload, export exact samples and clear on d
       observed_at:new Date(Date.now()-200).toISOString(),source,samples:[[0,raw,0],[4,raw+1,0],[8,raw+2,0]]}})).ok()).toBe(true);
   };
   await send(1,2000);
-  await expect(waveform.getByRole('img',{name:'Recorded raw ECG input, 0 to 4095 ADC counts over the last four seconds. Gaps show missing samples or lead-off.'})).toBeVisible();
+  await expect(waveform.getByRole('img',{name:/^Recorded raw ECG input/})).toBeVisible();
   await send(10,2100);
   await expect(waveform.getByText('6 loaded samples',{exact:false})).toBeVisible();
   expect((await new AxeBuilder({page}).include('[aria-label="Recorded ECG waveform"]').withTags(['wcag2a','wcag2aa']).analyze()).violations).toEqual([]);
@@ -150,6 +150,14 @@ test('raw ECG batches update without reload, export exact samples and clear on d
   await page.getByText('ECG waveform',{exact:true}).click();
   await expect(page.getByRole('region',{name:'ECG sensor input'})).toBeVisible();
 });
+test('retired Back Office URLs use the signed-in not-found page',async({page})=>{
+  await session(page);
+  for(const url of ['/admin','/operations']){
+    await page.goto(url);
+    await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
+  }
+});
+
 test('facility lookup clears earlier locations on empty, failed or denied searches and respects care filters',async({page})=>{
   await session(page);
   await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_success:unknown,failure:(error:object)=>void)=>failure({code:1,message:'Synthetic permission denial'})}}));

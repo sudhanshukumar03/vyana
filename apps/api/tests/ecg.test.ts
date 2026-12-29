@@ -49,6 +49,20 @@ import {createApplication} from '../src/app';
     await api().get('/api/v1/ecg/stream?limit=999999').set(auth()).expect(400);
     expect((await api().get(`/api/v1/ecg/stream?device=${randomUUID()}`).set(auth())).body.batches).toEqual([]);
   });
+  it('preserves the source of stored simulator batches on the selected device',async()=>{
+    const legacy=(await api().post('/api/v1/devices').set(auth()).send({name:'Retired simulator fixture'}).expect(201)).body.id;
+    await pool.query(`INSERT INTO ecg_batches(user_id,device_id,session_id,sequence,observed_at,source,samples)
+      VALUES($1,$2,$3,1,NOW(),'BackOffice_Simulator','[[0,2000,0]]')`,[owner,legacy,randomUUID()]);
+    const physical=(await api().get('/api/v1/ecg/stream').set(auth()).expect(200)).body;
+    expect(physical.batches.map((entry:{device_id:string})=>entry.device_id)).not.toContain(legacy);
+    await api().post(`/api/v1/devices/${legacy}/activate`).set(auth()).expect(200);
+    try {
+      const selected=(await api().get('/api/v1/ecg/stream').set(auth()).expect(200)).body;
+      expect(selected).toMatchObject({device_id:legacy,batches:[{source:'BackOffice_Simulator'}]});
+    } finally {
+      await api().post(`/api/v1/devices/${device}/activate`).set(auth()).expect(200);
+    }
+  });
   it('hides expired data and bounds device storage and response size',async()=>{
     await pool.query("UPDATE ecg_batches SET observed_at=NOW()-INTERVAL '11 minutes'");
     expect((await api().get('/api/v1/ecg/stream').set(auth())).body.batches).toEqual([]);

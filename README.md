@@ -40,7 +40,7 @@ For physical sensors, follow [Connect an ESP32](hardware/CONNECT_ESP32.md) and u
 
 ## Documentation
 
-Start with [the documentation index](docs/README.md). It links to setup, architecture, API, features, testing, operations and the audit records. See [the current audit status](docs/audit/STATUS.md) for verified results and remaining checks. Hardware and external HTTPS checks are deferred; public deployment has not been signed off.
+Start with [the documentation index](docs/README.md) for setup, architecture, API, features, testing and operations. Hardware and external HTTPS checks are deferred. See [manual verification](docs/TESTING.md#manual-verification) for the checks that remain before public deployment.
 
 To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md). Author: Sudhanshu Kumar. [MIT license](LICENSE).
 

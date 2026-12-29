@@ -93,4 +93,4 @@ The supplied Compose file is a loopback development stack and explicitly sets de
 
 Production refresh cookies use Secure, HttpOnly and SameSite=Strict. Cookie mutations also require the accepted origin and client header. Verify the complete browser flow from a second computer before recording the transport gate as passed.
 
-Rehearsal commands are in [testing](TESTING.md); observed results and remaining checks are in [the ledger](audit/STATUS.md).
+See the [testing guide](TESTING.md) for rehearsal commands and manual verification.

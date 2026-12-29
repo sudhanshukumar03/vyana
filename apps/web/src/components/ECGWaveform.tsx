@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Activity } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useHealthStore } from '../store/useHealthStore';
-import { liveEquipment } from '../services/equipment';
+import { BACK_OFFICE_SOURCE, liveEquipment } from '../services/equipment';
 import { useSensorPreview } from '../store/useSensorPresentation';
 import { RecordedECG } from './RecordedECG';
 
@@ -103,7 +103,12 @@ export function ECGWaveform() {
           </div>
         </div>
       ) : device?.active ? (
-        <RecordedECG key={`${user?.id}:${device.id}`} device={device.id} connected={device.connected} />
+        <RecordedECG
+          key={`${user?.id}:${device.id}`}
+          device={device.id}
+          connected={device.connected}
+          simulator={device.source === BACK_OFFICE_SOURCE}
+        />
       ) : (
         <p className="text-sm text-slate-300">
           Pair a sensor hub in <Link to="/settings" className="inline-flex min-h-11 items-center text-slate-100 underline underline-offset-4">Settings</Link> to view ECG input.

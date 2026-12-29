@@ -15,4 +15,4 @@ Add behavioral regression coverage when fixing a defect. Check the affected API,
 
 Maintain one root pnpm lockfile. Python locks are generated with pip-tools and hashes from `ai/pyproject.toml`; install them with `--require-hashes`. Never commit environment files, credentials, personal reports, virtual environments or generated output.
 
-CI runs software, database, browser, firmware and secret checks. Gitleaks exceptions must match specific non-secret values or source fingerprints; do not exclude whole test files. Record actual outcomes in [the audit status](docs/audit/STATUS.md), keeping historical measurements dated.
+CI runs software, database, browser, firmware and secret checks. Gitleaks exceptions must match specific non-secret values or source fingerprints. Record actual outcomes and deferred checks in the pull request.

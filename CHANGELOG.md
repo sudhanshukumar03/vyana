@@ -18,4 +18,4 @@
 - Added accessible dialogs, lazy routes and a labeled synthetic ECG.
 - Preserved legacy records with explicit operator import and retention procedures.
 
-This is a local remediation milestone. [Release checks remain open](docs/audit/STATUS.md#remaining-checks).
+This is a local remediation milestone. [Manual release checks remain open](docs/TESTING.md#manual-verification).

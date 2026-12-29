@@ -17,7 +17,6 @@ const Profile = lazy(() => import('./pages/Profile'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Emergency = lazy(() => import('./pages/Emergency'));
 const Assistant = lazy(() => import('./pages/Assistant'));
-const AdminOperations = lazy(() => import('./pages/AdminOperations'));
 
 function App() {
   const token = useHealthStore((s) => s.token);
@@ -32,8 +31,6 @@ function App() {
         {!token ? (
           <Routes>
             <Route path="/login" element={<Login />} />
-            <Route path="/admin" element={<AdminOperations />} />
-            <Route path="/operations" element={<AdminOperations />} />
             <Route path="/overview" element={<LandingPage />} />
             <Route path="/about" element={<LandingPage />} />
             <Route path="*" element={<LandingPage />} />
@@ -56,8 +53,6 @@ function App() {
               <Route path="settings" element={<Settings />} />
               <Route path="emergency" element={<Emergency />} />
               <Route path="assistant" element={<Assistant />} />
-              <Route path="admin" element={<AdminOperations />} />
-              <Route path="operations" element={<AdminOperations />} />
               <Route path="*" element={<PageHeader title="Page not found" description="Use navigation to return to your dashboard." />} />
             </Route>
           </Routes>

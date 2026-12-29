@@ -8,7 +8,7 @@ export const ecgBatchSchema=z.object({
   observed_at:z.iso.datetime({offset:true}).refine(value=>{
     const age=Date.now()-Date.parse(value);return age>=-5000&&age<=600000;
   },'ECG batches must be within the last ten minutes and at most five seconds ahead'),
-  source:z.enum(['ESP32_MAX30102_DS18B20_AD8232','BackOffice_Simulator']),
+  source:z.literal('ESP32_MAX30102_DS18B20_AD8232'),
   samples:z.array(z.tuple([z.number().int().min(0).max(2000),z.number().int().min(0).max(4095),z.number().int().min(0).max(3)]))
     .min(1).max(128),
 }).strict().refine(batch=>batch.samples[0]?.[0]===0&&batch.samples.every((point,i)=>!i||point[0]>batch.samples[i-1][0]),
@@ -17,9 +17,8 @@ export const ecgBatchSchema=z.object({
 
 export function ecgStorage(pool:Pool) {
   return {
-    async accept(owner:number,device:string,body:unknown,allowSimulation=false) {
+    async accept(owner:number,device:string,body:unknown) {
       const batch=ecgBatchSchema.parse(body),end=batch.sequence+batch.samples.length-1;
-      if(batch.source==='BackOffice_Simulator'&&!allowSimulation)throw new HttpError(400,'Generated ECG is accepted only by the simulation service');
       return transaction(pool,async client=>{
         const found=await client.query('SELECT id FROM devices WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL FOR UPDATE',[device,owner]);
         if(!found.rowCount)throw new HttpError(401,'Device revoked');

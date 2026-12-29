@@ -1,7 +1,6 @@
-import { Sliders, LayoutDashboard, Activity, Target, Settings, TrendingUp, Brain, FileText, Clock, AlertTriangle, Bot, UserRound, LogOut, ChevronDown } from 'lucide-react';
+import { LayoutDashboard, Activity, Target, Settings, TrendingUp, Brain, FileText, Clock, AlertTriangle, Bot, UserRound, LogOut, ChevronDown } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { BrandLogo } from './BrandLogo';
-import { useIsAdminOrDev } from '../store/useAdminAccess';
 import { useHealthStore } from '../store/useHealthStore';
 
 const sections = [
@@ -20,7 +19,6 @@ const sections = [
 ];
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const showBackOffice = useIsAdminOrDev();
   const logout = useHealthStore(state => state.logout);
   const displayName = useHealthStore(state => state.profile?.full_name?.trim() || state.user?.email?.split('@')[0] || '');
   const navigate = useNavigate();
@@ -43,11 +41,6 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             ))}
           </div>
         ))}
-        {showBackOffice && (
-          <NavLink to="/admin" onClick={onNavigate} className="sidebar-link sidebar-back-office">
-            <Sliders aria-hidden="true" /><span>Back-Office</span>
-          </NavLink>
-        )}
       </nav>
       <nav className="sidebar-footer" aria-label="Account and emergency">
         <details className="sidebar-account" key={onAccountPage ? 'account' : 'workspace'}

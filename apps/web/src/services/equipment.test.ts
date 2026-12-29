@@ -20,6 +20,7 @@ describe('independent equipment freshness',()=>{
     expect(liveEquipment({...device,active:false},now)).toBeNull();
     expect(liveEquipment({...device,last_seen:new Date(now-31000).toISOString()},now)).toBeNull();
     expect(liveEquipment({...device,source:'Simulator'},now)).toBeNull();
+    expect(liveEquipment({...device,source:'BackOffice_Simulator'},now)).toBeNull();
   });
   it('rejects invalid and future timestamps and preserves an unavailable probe',()=>{
     expect(liveEquipment({...device,equipment:{...device.equipment!,observed_at:'invalid'}},now)).toBeNull();
@@ -44,6 +45,7 @@ describe('independent equipment freshness',()=>{
   it('uses product labels without changing source identifiers',()=>{
     expect(readingSourceLabel('ESP32_RealVitals_SimulatedSteps')).toBe('ESP32 sensor hub');
     expect(readingSourceLabel('ESP32_MAX30102_DS18B20_AD8232')).toBe('ESP32 health sensors');
+    expect(readingSourceLabel('BackOffice_Simulator')).toBe('Simulated readings');
     expect(readingSourceLabel('ESP32_MPU6050_Simulated')).toBe('Generated activity feed');
     expect(readingSourceLabel(null)).toBe('No active source');
   });
