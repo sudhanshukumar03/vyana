@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { WeightScaleIcon } from '../components/WeightScaleIcon';
 import { useHealthStore } from '../store/useHealthStore';
-import { BmiCard } from '../components/BmiCard';
 import { Link } from 'react-router-dom';
 import { useEffect } from 'react';
 
@@ -325,11 +324,8 @@ export default function Profile() {
               </section>
             </div>
 
-            {/* Right Column (5 cols): BMI Gauge & Emergency Readiness */}
+            {/* Right Column (5 cols): Emergency Readiness */}
             <div className="lg:col-span-5 space-y-6">
-              {/* BMI Card */}
-              <BmiCard />
-
               {/* Emergency & Triage Readiness Card */}
               <section
                 className="surface p-6 rounded-3xl border border-line bg-surface shadow-xs space-y-4"
