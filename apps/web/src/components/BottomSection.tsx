@@ -14,7 +14,9 @@ export function DeviceStatus({ alerts, device }: { alerts?: Alert[]; device?: De
     <section className="surface device-alerts-card" aria-labelledby="device-alerts-title">
       <header className="device-alerts-heading">
         <h2 id="device-alerts-title" className="surface-title">Device & alerts</h2>
-        <span className={`device-link-status${online?' is-online':''}`}><span aria-hidden="true"/>{status}</span>
+        {status !== 'Offline' && (
+          <span className={`device-link-status${online?' is-online':''}`}><span aria-hidden="true"/>{status}</span>
+        )}
       </header>
         <div className="device-summary">
           <span className="device-summary-icon"><Cpu aria-hidden="true" /></span>
