@@ -2,7 +2,6 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Activity, ArrowRight, ChartNoAxesCombined, Eye, EyeOff, Loader2, ShieldCheck, Info } from 'lucide-react';
 import { useHealthStore } from '../store/useHealthStore';
 import { BrandLogo } from '../components/BrandLogo';
-import { AuthBackdrop } from '../components/AuthBackdrop';
 import { AiRobotIcon } from '../components/AiRobotIcon';
 import './auth.css';
 
@@ -78,7 +77,6 @@ export default function Login() {
   return (
     <main className="auth-page" aria-labelledby="auth-heading">
       <aside className="auth-story" aria-label="About Vyana">
-        <AuthBackdrop />
         <BrandLogo variant="auth" inverse className="auth-story-brand" />
         <div className="auth-story-copy">
           <p className="auth-story-title">Your health,<br />in harmony.</p>
